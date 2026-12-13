@@ -10,11 +10,11 @@ from contextlib import closing
 from dataclasses import astuple, dataclass
 from datetime import date, datetime, timedelta
 from http.client import HTTPException
-from urllib.error import HTTPError
 from urllib.parse import urlencode
 from urllib.request import Request, build_opener
 
 from .indicators import trend
+from .finz_auth import failure, valid_key
 from .providers import NoRedirect, price
 from .sessions import CT, stamp
 
@@ -89,6 +89,8 @@ def parse_daily(data, root, today):
 
 class FinzData:
     def __init__(self, key):
+        if not valid_key(key):
+            raise ValueError("Malformed credential")
         self._key = key
 
     def history(self, root, today):
@@ -96,7 +98,8 @@ class FinzData:
             raise ValueError("Unsupported root")
         args = urlencode(dict(root=root, continuous="true", adjust="none", format="csv",
                               start=today - WINDOW, end=today))
-        request = Request(ENDPOINT + "?" + args, headers={"X-API-Key": self._key})
+        request = Request(ENDPOINT + "?" + args, headers={"Accept": "text/csv"})
+        request.add_unredirected_header("X-API-Key", self._key)
         with build_opener(NoRedirect).open(request, timeout=12) as response:
             return parse_daily(response.read(LIMIT + 1), root, today)
 
@@ -146,9 +149,7 @@ class DailyHistory:
                                    ((root, b.day.isoformat(), *astuple(b)[1:], now) for b in bars))
                 self.errors.pop(root, None)
             except (HTTPException, OSError, ValueError, csv.Error, sqlite3.Error) as exc:
-                reason = f"HTTP {exc.code}" if isinstance(exc, HTTPError) else type(exc).__name__
-                if isinstance(exc, ValueError):
-                    reason = "invalid or empty daily response"
+                reason = failure(exc)
                 self.errors[root] = reason
                 logging.warning("FinzData %s refresh failed (%s)", root, reason)
         return 3600 if self.errors else 21600

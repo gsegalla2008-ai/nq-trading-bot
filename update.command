@@ -22,7 +22,7 @@ for tree in HEAD "$target"; do
   while IFS=$'\t' read -r meta path; do
     [[ "$meta" == "100644 blob "* || "$meta" == "100755 blob "* ]] || fail 'Unsafe file type.'
     case "$path" in
-      .env.example|.gitignore|README.md|AGENTS.md|RISK_POLICY.md|requirements.txt|start.command|update.command|migrate.command|setup.command) ;;
+      .env.example|.gitignore|README.md|AGENTS.md|RISK_POLICY.md|requirements.txt|start.command|update.command|migrate.command|setup.command|diagnose.command) ;;
       bot/*.py|tests/*.py|docs/*.md|.github/workflows/*.yml) ;;
       *) fail 'Unexpected tracked path. Review update manually.' ;;
     esac
