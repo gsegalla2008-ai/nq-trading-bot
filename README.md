@@ -1,2 +1,79 @@
 # nq-trading-bot
-Automated NQ/MNQ futures trading bot
+
+Simulation-only NQ/MNQ infrastructure. Starts paused on first use. There is no live
+order API, broker, Lucid Trading connection, price feed or strategy. Resuming
+allows the Python simulator to accept inputs. It does not generate trades.
+No paid data or cloud service is required. Telegram polling needs internet
+and runs only while this process and Mac are awake.
+
+## macOS quick start
+
+Install Python 3.11+ and open Terminal in this checkout. Run:
+
+    ./start.command
+
+If python3 is too old, use PYTHON=python3.12 ./start.command with an installed
+interpreter. The script creates .venv, installs dependencies and copies
+.env.example to .env on first setup. Edit .env locally in a plain text editor.
+Use a dedicated bot token obtained from Telegram's @BotFather and set
+TELEGRAM_USER_IDS to comma-separated positive numeric user IDs you have verified.
+Use user IDs, never usernames. Keep the token private. Never commit .env or
+paste it in chat. Exported variables override .env. Restart after changes.
+
+Run ./start.command again, then send /status privately to the bot.
+Use one process per token and database. Pending Telegram messages are dropped
+on startup, so repeat any commands sent while offline. Ctrl-C stops polling
+without changing the persisted state. Logs go to the terminal.
+
+## Controls
+
+Only allowlisted senders in private chats can use commands. All have equal
+control. Other messages are ignored.
+
+| Command | Result |
+| --- | --- |
+| /start, /help | List controls without changing state |
+| /status | Show stored state and simulation mode |
+| /signals | Report unavailable strategy and feed |
+| /positions | Show up to 50 open simulated positions |
+| /performance | Show gross closed contract-ticks per symbol, excluding fees and slippage |
+| /risk | Show shared usage and limits |
+| /pause | Block new entries while allowing simulated closes |
+| /resume | Enable simulation entries unless shutdown is latched |
+| /shutdown | Persist emergency stop, block entries and closes, stop polling |
+
+Shutdown preserves positions. If Telegram is unavailable, stop the local
+process with Ctrl-C. Verify the shutdown state before assuming a remote command
+succeeded. After emergency shutdown, run the following locally:
+
+    ./start.command --reset-shutdown
+    ./start.command
+
+Reset returns to paused. Only /resume enables entries. Keep simulation.sqlite3
+and its journals private and intact. Removing the database loses all history,
+limits usage and the shutdown latch.
+
+## Development
+
+- bot/config.py reads credentials and rejects any TRADING_MODE except simulation.
+- bot/telegram_ui.py handles authorization, commands and polling callbacks.
+- bot/market.py and bot/strategy.py explicitly reject unavailable operations.
+- bot/execution.py provides Simulator.enter(symbol, side, quantity, tick) and
+  close(trade_id, tick). Callers must supply actual integer tick indices, not
+  decimal prices. Each entry creates a separate position. Closes are full only.
+  No Telegram command submits fills. Only tests supply synthetic fixtures.
+- bot/risk.py caps total gross open contracts across both symbols
+  (MAX_OPEN_CONTRACTS, default 1) and successful entries per UTC calendar day
+  (MAX_DAILY_ENTRIES, default 3). These are engineering defaults. The simulator
+  has no monetary loss, margin or trailing drawdown model.
+- bot/database.py serializes state checks, limit checks and writes in SQLite.
+
+Run offline tests after installation:
+
+    .venv/bin/python -m unittest -v
+    bash -n start.command
+
+Core tests also run with plain Python 3.11+ without dependencies. The handler
+registration test skips without python-telegram-bot. No real token is needed.
+Before considering Lucid Trading, independently verify API access, automation
+permission, market data rights, account-specific risk rules and session boundaries.
