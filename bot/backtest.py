@@ -3,7 +3,7 @@ from dataclasses import dataclass
 from math import ceil
 
 from .quality import Blocked, validate
-from .strategy import analyze, corroborates
+from .strategy import analyze, corroborates, walk
 
 
 @dataclass(frozen=True)
@@ -33,6 +33,10 @@ class Result:
     rejected: int
     partial: int
     halted: bool
+    peak: int = 0
+    daily_halt: bool = False
+    account_halt: bool = False
+    worst_daily_loss: int = 0
 
     @property
     def loss_streak(self):
@@ -61,7 +65,7 @@ class Position:
 
 
 def replay(window, cfg, now, *, stress=False, observations=None, verifier=None,
-           allowed=frozenset()):
+           allowed=frozenset(), carry=None):
     validate(window, cfg, now)
     bars = window.bars
     tick = 50 if window.contract.startswith("MNQ") else 500
@@ -76,6 +80,13 @@ def replay(window, cfg, now, *, stress=False, observations=None, verifier=None,
 
     cost = round_trip(2 if stress else 1)
     cash = peak = max_dd = rejected = partial = 0
+    # All marks use session-opening cash as zero. Carry the prior high-water
+    # mark in those same coordinates, including unrealized excursions.
+    daily_halt = account_halt = False
+    day_loss = 0
+    if carry is not None:
+        peak = carry.high_water - carry.balance
+    stream = walk(bars, cfg) if carry is not None else None
     pending = position = None
     trades = []
     seen = set()
@@ -90,7 +101,14 @@ def replay(window, cfg, now, *, stress=False, observations=None, verifier=None,
         if pending and pending.due == i:
             qty = min(cfg.contracts, capacity)
             # Stress entry budget even in the base run. Reserve an extra stop distance for gaps.
-            worst = (2 * pending.distance * tick + round_trip(2)) * qty
+            unit = 2 * pending.distance * tick + round_trip(2)
+            if carry is not None:
+                # Reserve stressed exit costs and a second stop distance.
+                # Never spend the last cent of a buffered loss allowance.
+                budget = min(cfg.risk_cents, cfg.ceiling-(peak-cash)-1,
+                             carry.daily_ceiling+cash-1, carry.balance+cash-1)
+                qty = min(qty, max(0, budget//unit))
+            worst = unit * qty
             if (not qty or worst > cfg.risk_cents or peak-cash+worst >= cfg.ceiling
                     or opening <= pending.distance):
                 rejected += 1
@@ -111,9 +129,12 @@ def replay(window, cfg, now, *, stress=False, observations=None, verifier=None,
             # protection cannot be filled back at the more favorable trigger.
             gap = side * (opening-p.stop) <= 0
             open_halt = peak-liquidation(opening) >= cfg.ceiling
-            if gap or open_halt or final:
+            daily_open = carry is not None and liquidation(opening) <= -carry.daily_ceiling
+            if gap or open_halt or final or daily_open:
                 mark = opening
                 reason = "gap stop" if gap else ("drawdown halt" if open_halt else "scheduled exit")
+                if daily_open and not gap and not open_halt:
+                    reason = "daily loss halt"
             else:
                 adverse = int((bar.low if side == 1 else bar.high)*4)
                 favorable = int((bar.high if side == 1 else bar.low)*4)
@@ -126,7 +147,12 @@ def replay(window, cfg, now, *, stress=False, observations=None, verifier=None,
 
             worst_equity = liquidation(mark)
             max_dd = max(max_dd, peak-worst_equity)
-            if peak-worst_equity >= cfg.ceiling:
+            day_loss = max(day_loss, -worst_equity)
+            if carry is not None and day_loss >= carry.daily_ceiling:
+                halted = daily_halt = True
+                reason = reason or "daily loss halt"
+            if peak-worst_equity >= cfg.ceiling or (carry is not None and carry.balance+worst_equity <= 0):
+                account_halt = True
                 halted = True
                 reason = reason or "drawdown halt"
             if reason:
@@ -143,14 +169,17 @@ def replay(window, cfg, now, *, stress=False, observations=None, verifier=None,
                 peak = max(peak, liquidation(int(bar.close*4)))
         # Completed volume may invalidate impossible fills after the fact.
         # It must never choose a better fill or change an entry quantity.
+        if carry is not None and used*(20000 if stress else 10000) > bar.volume*cfg.participation_bps:
+            raise Blocked("Account participation exceeded. No assumed execution.")
         if used > bar.volume:
             raise Blocked("Modeled fills exceed actual minute volume. Result invalid.")
         if halted or (not position and len(trades) >= cfg.max_entries):
             break
+        signal = next(stream) if stream is not None else None
         due = i + 1 + latency
         if position or pending or due >= len(bars)-1:
             continue
-        decision = analyze(bars[:i+1], cfg)
+        decision = signal if stream is not None else analyze(bars[:i+1], cfg)
         if not decision or not decision.direction:
             continue
         at = bar.ts + 60
@@ -161,4 +190,5 @@ def replay(window, cfg, now, *, stress=False, observations=None, verifier=None,
         pending = Pending(due, at, decision.direction, distance)
     if position or pending:
         raise Blocked("Unresolved simulated exposure.")
-    return Result(window.kind, window.contract, tuple(trades), cash, max_dd, rejected, partial, halted)
+    return Result(window.kind, window.contract, tuple(trades), cash, max_dd, rejected, partial, halted,
+                  peak, daily_halt, account_halt, day_loss)

@@ -194,3 +194,46 @@ For 403 check the [published free scope](https://finzdata.com/futures-data)
 and contact the provider if it differs. Do not purchase an upgrade as a fix.
 Wait for quota reset on 429. Fix certificate trust for TLS errors. Never turn
 off verification. Invalid CSV or no completed bars is a separate data issue.
+
+## Phase 5A | December 13, 2026 | No spending or payment card
+
+No qualified multi-year pair of licensed, unadjusted NQ and MNQ minute
+histories was established. Nothing here authorizes redistribution, automated
+trading, prop-firm use or access outside an entitlement. No new account or
+trial was started. Research findings are public claims, without authenticated
+verification.
+
+* [Historical Futures Data pricing](https://historicalfuturesdata.com/en/pricing)
+  and [registration](https://historicalfuturesdata.com/en/register) describe
+  free latest-month CME bars including NQ, three monthly samples for MNQ,
+  email verification and read-only download keys. The public form shows no
+  card field. [Schema](https://historicalfuturesdata.com/en/docs) includes
+  UTC one-minute bars derived from additively adjusted continuous ticks.
+  Even prices on a tick grid cannot establish dated identity. A separate
+  [no-card sample](https://historicalfuturesdata.com/en/samples) includes
+  NQZ6 trades for November 9, 2026. A single day cannot validate continuity.
+  The stated internal backtest rights concern purchases. Before importing
+  free files, confirm provenance, exchange entitlement, automated local
+  analysis, retention and derived output rights in writing. Use separate
+  adjusted research if permitted. Never feed these bars to the dollar ledger.
+* [FirstRate NQ](https://firstratedata.com/i/futures/NQ) and
+  [MNQ](https://firstratedata.com/i/futures/MNQ) advertise samples. No
+  adequate free span and automation license verified. [Databento](https://databento.com/blog/why-payment-information-required/)
+  requires card verification despite credits. FinzData's free daily data
+  and MarketParquet's April adjusted sample remain separate.
+* [NinjaTrader Web](https://ninjatrader.com/trading-platform/web-trading/)
+  works on Mac. [Desktop](https://support.ninjatrader.com/s/article/NinjaTrader-Desktop-Installation-Guide?language=en_US)
+  targets Windows. Its NinjaScript strategy workflow is separate from this
+  Python application. A [14-day simulation trial](https://ninjatrader.com/trading-platform/trading-simulator/)
+  does not establish historical depth, no-card access or external processing
+  rights. [Minute export](https://static.ninjatrader.com/support/helpGuides/nt8/exporting.htm)
+  depends on available local data. Review [merge policy](https://static.ninjatrader.com/support/helpGuides/nt8/merge_policy.htm)
+  and require DoNotMerge, dated identity and verified timestamp convention.
+  Require explicit broker API, automation and exchange permissions before
+  considering execution. No bridge or Windows VM is required here.
+* [TradingView Desktop](https://www.tradingview.com/support/solutions/43000624193-system-requirements-for-tradingview-desktop-app/)
+  supports macOS. [Chart depth](https://www.tradingview.com/support/solutions/43000480679-historical-intraday-data-bars-and-limits-explained/)
+  starts at 5,000 intraday bars. [Optional back-adjustment](https://www.tradingview.com/support/solutions/43000685266-how-can-i-enable-backadjustment-for-continuous-futures/)
+  changes past prices by roll differences. [Policy §3](https://www.tradingview.com/policies/)
+  restricts supplied data to display use. Keep charts for manual inspection
+  only. No scraping, exports into this engine, webhook automation or routing.
