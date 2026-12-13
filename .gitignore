@@ -228,3 +228,8 @@ __marimo__/
 *.db
 *.db-*
 .DS_Store
+*.csv
+*.csv.*
+market-data/
+nq-private-backup-*/
+.nq-stage-*/

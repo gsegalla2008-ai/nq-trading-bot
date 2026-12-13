@@ -1,7 +1,7 @@
 # nq-trading-bot
 
 Simulation-only NQ/MNQ infrastructure. Starts paused on first use. There is no live
-order API, broker, Lucid Trading connection, price feed or strategy. Resuming
+order API, broker, Lucid Trading connection, bundled price feed or strategy. Resuming
 allows the Python simulator to accept inputs. It does not generate trades.
 No paid data or cloud service is required. Telegram polling needs internet
 and runs only while this process and Mac are awake.
@@ -34,7 +34,11 @@ control. Other messages are ignored.
 | --- | --- |
 | /start, /help | List controls without changing state |
 | /status | Show stored state and simulation mode |
-| /signals | Report unavailable strategy and feed |
+| /signals | Report disabled strategy |
+| /market | Configured contract, source type, cache and freshness |
+| /price | Last completed one-minute close and time |
+| /indicators | EMA 9/21, RSI 14, ATR 14 and approximate session VWAP |
+| /session | Regular Chicago schedule estimate, including DST |
 | /positions | Show up to 50 open simulated positions |
 | /performance | Show gross closed contract-ticks per symbol, excluding fees and slippage |
 | /risk | Show shared usage and limits |
@@ -53,11 +57,51 @@ Reset returns to paused. Only /resume enables entries. Keep simulation.sqlite3
 and its journals private and intact. Removing the database loses all history,
 limits usage and the shutdown latch.
 
+## Phase 2 market data and updates
+
+See [data sources, costs, permissions and setup](docs/data.md). The optional
+read-only CSV/HTTPS poller is off by default. /pause controls simulation entries
+only. /shutdown also stops the poller. No indicator is connected to execution.
+
+### Existing ZIP installation on macOS
+
+1. Stop the bot with Ctrl-C in its Terminal and close any SQLite tools.
+   Leave the existing folder at ~/Downloads/nq-trading-bot-main. Keep it
+   stopped until migration finishes.
+2. Use a separate trusted release folder from this private repository. Do
+   not unzip over the old folder. Run migrate.command in the new folder
+   (or run /usr/bin/python3 -I migrate.command there). No GitHub token,
+   Git checkout, network fetch or administrator permission is required for
+   this step. If macOS blocks execution, verify the release origin first.
+3. After success, open start.command in the original Downloads location.
+   Check /status and /market. The updater does not start the bot.
+
+Repeat with each reviewed ZIP release. This is a ZIP-to-ZIP migration.
+The installer verifies the release file digest pinned in the trusted launcher,
+checks for a running Python process in the installation directory, stages a
+new private folder and verifies the private files before switching. It requires
+the existing .env and simulation.sqlite3. It carries forward root SQLite files
+(.db, .sqlite, .sqlite3 and sidecars), .venv and market-data/. Other custom
+files and code changes stay in the original backup. Keep data exports in
+market-data/ or outside the installation. The existing .env remains unchanged.
+
+The printed nq-private-backup-* directory in Downloads is owner-only and
+contains **credentials**. Keep it private. To roll back, stop the bot, move
+the updated folder aside and move the backup's nq-trading-bot-main back
+to its original location. Restoring an older database also restores its
+pause state and history. Review these before restarting.
+
+For Git clones, use ./update.command on clean main with the official HTTPS
+origin. It checks paths and fast-forwards only. Both update methods leave
+startup and installing dependencies to ./start.command.
+
 ## Development
 
 - bot/config.py reads credentials and rejects any TRADING_MODE except simulation.
 - bot/telegram_ui.py handles authorization, commands and polling callbacks.
-- bot/market.py and bot/strategy.py explicitly reject unavailable operations.
+- bot/providers.py validates snapshots. bot/market.py manages polling and
+  market.sqlite3. bot/sessions.py and bot/indicators.py provide calculations.
+  bot/strategy.py keeps signals unavailable.
 - bot/execution.py provides Simulator.enter(symbol, side, quantity, tick) and
   close(trade_id, tick). Callers must supply actual integer tick indices, not
   decimal prices. Each entry creates a separate position. Closes are full only.

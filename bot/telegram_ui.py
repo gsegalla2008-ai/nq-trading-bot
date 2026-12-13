@@ -1,22 +1,27 @@
+import asyncio
 import logging
+from contextlib import suppress
 
-from .market import MarketData
+from .market import describe_market
 from .strategy import signals
 
-COMMANDS = ("start", "help", "status", "signals", "positions", "performance",
+MARKET_COMMANDS = ("market", "price", "indicators", "session")
+COMMANDS = MARKET_COMMANDS + ("start", "help", "status", "signals", "positions", "performance",
             "risk", "pause", "resume", "shutdown")
 HELP = ("Simulation only. Live orders disabled.\n"
         "/start /help — show commands\n/status — control state\n"
         "/signals — strategy availability\n/positions — open simulations\n"
         "/performance — closed simulations\n/risk — limits and usage\n"
         "/pause — block entries\n/resume — allow simulated entries\n"
+        "/market /price /indicators /session — read-only CME data\n"
         "/shutdown — emergency stop, requires local reset")
 
 
 class Controller:
-    def __init__(self, settings, store):
+    def __init__(self, settings, store, market=None):
         self.settings = settings
         self.store = store
+        self.market = market
 
     def callback(self, command):
         async def handle(update, context):
@@ -26,9 +31,11 @@ class Controller:
                 return
             if command in ("start", "help"):
                 reply = HELP
+            elif command in MARKET_COMMANDS:
+                reply = await asyncio.to_thread(describe_market, self.market, command)
             elif command == "signals":
                 try:
-                    reply = signals(MarketData())
+                    reply = signals()
                 except NotImplementedError as exc:
                     reply = str(exc)
             elif command in ("pause", "resume", "shutdown"):
@@ -48,11 +55,25 @@ async def on_error(update, context):
     logging.error("Telegram operation failed (%s)", type(context.error).__name__)
 
 
-def build(settings, store):
+def build(settings, store, market=None):
     from telegram.ext import Application, CommandHandler
 
-    app = Application.builder().token(settings.token).build()
-    controller = Controller(settings, store)
+    task = None
+
+    async def start_polling(app):
+        nonlocal task
+        if market:
+            task = asyncio.create_task(market.poll())
+
+    async def stop_polling(app):
+        if task:
+            task.cancel()
+            with suppress(asyncio.CancelledError):
+                await task
+
+    app = (Application.builder().token(settings.token)
+           .post_init(start_polling).post_shutdown(stop_polling).build())
+    controller = Controller(settings, store, market)
     for name in COMMANDS:
         app.add_handler(CommandHandler(name, controller.callback(name)))
     app.add_error_handler(on_error)

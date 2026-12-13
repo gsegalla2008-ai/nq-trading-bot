@@ -19,3 +19,4 @@ jobs:
       - run: python -c "import telegram, dotenv"
       - run: python -m unittest -v
       - run: bash -n start.command
+      - run: bash -n update.command
