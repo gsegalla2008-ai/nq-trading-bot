@@ -64,6 +64,14 @@ def summary(name, result):
 
 def report(command, args, settings, market):
     cfg = settings.research
+    if command == "readiness":
+        from .validation import readiness
+        return readiness()
+    if command == "stress":
+        if args != ("synthetic",):
+            return "Blocked. Use /stress synthetic for a software test only."
+        from .validation import stress_report
+        return stress_report(cfg, int(time.time()))
     if command == "account":
         return account.report(args, cfg, int(time.time()))
     if command == "strategy":
