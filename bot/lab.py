@@ -95,7 +95,7 @@ class Probe(NamedTuple):
     failed: bool
 
 
-def study(day, bars, fine, results):
+def study(day, bars, fine, results, *, observe=None):
     available = defaultdict(int)
     for i, a, state, daytime, rules in decisions(bars):
         start, end = i+2, i+12
@@ -112,6 +112,8 @@ def study(day, bars, fine, results):
             results[name].append(Probe(day, side, state, daytime,
                 (path[-1].close/path[0].open-1)*10000*side, touch(path, side, distance),
                 touch(fine[start*6:end*6], side, distance), failed))
+            if observe is not None:
+                observe(name, i, start, results[name][-1])
 
 
 def summarize(probes):
