@@ -46,7 +46,7 @@ def price(value):
     return float(number)
 
 
-def parse(data, contract, start, end):
+def parse(data, contract, start, end, *, strict=False):
     rows = csv.DictReader(io.StringIO(data.decode("utf-8-sig"), newline=""), strict=True)
     names = rows.fieldnames or []
     required = {"ts_event", "symbol", "open", "high", "low", "close", "volume"}
@@ -64,6 +64,8 @@ def parse(data, contract, start, end):
         ts = int(date.timestamp())
         if ts < 0 or ts >= end or session(ts)[1] is None:
             raise ValueError("Future or off-session bar")
+        if strict and (ts < start or ts + 60 > end or (bars and ts <= next(reversed(bars)))):
+            raise ValueError("Duplicate, out of order or incomplete minute")
         if ts < start or ts + 60 > end:
             continue
         o, h, low, c = (price(row[key]) for key in ("open", "high", "low", "close"))

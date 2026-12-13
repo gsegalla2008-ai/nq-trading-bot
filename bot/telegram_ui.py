@@ -4,9 +4,11 @@ from contextlib import suppress
 
 from .market import describe_market
 from .strategy import signals
+from .research import report as research_report
 
 MARKET_COMMANDS = ("data", "market", "price", "indicators", "session")
-COMMANDS = MARKET_COMMANDS + ("start", "help", "status", "signals", "positions", "performance",
+RESEARCH_COMMANDS = ("strategy", "quality", "backtest")
+COMMANDS = RESEARCH_COMMANDS + MARKET_COMMANDS + ("start", "help", "status", "signals", "positions", "performance",
             "risk", "pause", "resume", "shutdown")
 HELP = ("Simulation only. Live orders disabled.\n"
         "/start /help — show commands\n/status — control state\n"
@@ -15,6 +17,7 @@ HELP = ("Simulation only. Live orders disabled.\n"
         "/pause — block entries\n/resume — allow simulated entries\n"
         "/data — provider, coverage and freshness\n"
         "/market /price /indicators /session — read-only CME data\n"
+        "/strategy /quality /backtest — offline research. Try /backtest synthetic\n"
         "/shutdown — emergency stop, requires local reset")
 
 
@@ -33,6 +36,9 @@ class Controller:
                 return
             if command in ("start", "help"):
                 reply = HELP
+            elif command in RESEARCH_COMMANDS:
+                args = tuple(getattr(context, "args", None) or ())
+                reply = await asyncio.to_thread(research_report, command, args, self.settings, self.market)
             elif command == "data":
                 if self.daily:
                     reply = await asyncio.to_thread(self.daily.report)
