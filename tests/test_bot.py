@@ -113,7 +113,10 @@ class Tests(unittest.TestCase):
     @unittest.skipUnless(find_spec("telegram"), "Install requirements for PTB smoke test")
     def test_handlers(self):
         settings = replace(self.settings, token=f"1:{token_hex()}")
-        app = build(settings, self.db)
+        # No network requests. Ambient proxy settings may require optional transports.
+        from unittest.mock import patch
+        with patch("httpx._client.get_environment_proxies", return_value={}):
+            app = build(settings, self.db)
         self.assertEqual({name for h in app.handlers[0] for name in h.commands}, set(COMMANDS))
 
     def test_launch_pauses_existing_running_state_and_preserves_shutdown(self):

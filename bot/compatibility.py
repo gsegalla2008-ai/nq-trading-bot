@@ -74,3 +74,18 @@ def review(ledger, *, buffer_cents, consistency_pct=None):
                 flags.append(f"{d.trade_date} late or boundary exit")
         high = max(high, d.closing)
     return Review(tuple(flags), floor(high))
+
+
+def flex_cycle_flags(net_days, request_cents):
+    """25K funded reference. Only test the necessary cycle minimums."""
+    if (type(net_days) is not tuple or not net_days or any(type(n) is not int for n in net_days)
+            or type(request_cents) is not int):
+        raise Blocked("Completed daily net cents and requested cents required")
+    flags = ["Scaling, cycle history and eligibility require separate verification"]
+    if sum(n >= 10000 for n in net_days) < 5:
+        flags.append("fewer than five $100 days")
+    if sum(net_days) <= 0:
+        flags.append("nonpositive cycle")
+    if not 50000 <= request_cents <= 100000 or request_cents*2 > sum(net_days):
+        flags.append("outside request limits or above half of profit")
+    return tuple(flags)

@@ -82,6 +82,9 @@ class Checkpoint:
     position: Position | None
     pending: Pending | None
     closed: int
+    peak: int
+    drawdown: int
+    daily_loss: int
 
 
 def _steps(window, cfg, now, *, stress=False, observations=None, verifier=None,
@@ -113,7 +116,7 @@ def _steps(window, cfg, now, *, stress=False, observations=None, verifier=None,
     seen = set()
     halted = False
     for i, bar in enumerate(bars):
-        yield Checkpoint(bar.ts, cash, position, pending, len(trades))
+        yield Checkpoint(bar.ts, cash, position, pending, len(trades), peak, max_dd, day_loss)
         opening = int(bar.open*4)
         final = i == len(bars)-1
         # Only the previous fully closed bar can inform opening liquidity.
