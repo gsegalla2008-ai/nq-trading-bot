@@ -244,3 +244,72 @@ volume versus the preceding 30 minutes on both roots. See the
 Both roots share one vendor. This corroborates volatility without certifying
 individual prints. Other unexplained moves remain unverified. All movement
 violations and all incomplete sessions remain excluded.
+
+## Phase 5 | Continuous account research
+
+See [the free-source and Mac review](docs/data.md). No additional packages,
+subscriptions, tokens, platform integrations or database migrations required.
+The existing installer still verifies the release and preserves private state.
+
+Send `/account synthetic` while paused for independent normal and stressed
+software checks. Three repeated artificial sessions exercise ledger arithmetic.
+These have no statistical value. No history is enabled via Telegram. Results
+never touch the simulation database, control state, live feeds or orders.
+
+### Offline interface
+
+A provider supplies an ordered tuple of reviewed, closed, one-minute outright
+windows. Use this example inside a trusted local Python caller. The caller
+must supply its approved settings and private file specifications. No real
+history ships with the bot.
+
+```python
+import time
+from bot.account import Limits, load_reviewed, run
+
+# files is a tuple of ReviewedFile records, cfg is settings.research.
+windows = load_reviewed(files)
+cutoff = int(time.time())
+for stress in (False, True):
+    result = run(windows, cfg, cutoff, Limits(), stress=stress)
+    print(result.kind, result.stress, result.stats)
+```
+
+Each ReviewedFile takes a local path, SHA-256 hex digest pinned before the
+run, dated contract, exclusive session end as UTC epoch seconds, provider
+name, and three explicit attestations (license_reviewed, calendar_reviewed,
+unadjusted_outright). These require external review. A hash binds bytes,
+it cannot establish a license or detect falsely labeled adjustments.
+Use canonical CSV headers `ts_event,symbol,open,high,low,close,volume` and
+offset-aware minute opens. No extra fields. Keep files under ignored
+market-data/. Never relabel synthetic, adjusted, live or delayed sources.
+The current engine accepts consecutive regular weekdays within one verified
+contract, excludes expiry month and requires 1,380 historical minutes each.
+Missing days, holidays requiring special schedules, short sessions and rolls
+block the run. Do not remove difficult sessions to manufacture continuity.
+
+### Accounting assumptions
+
+All settings use integer USD cents unless labeled otherwise. Illustrative
+Limits defaults are $10,000 initial equity and $100 session loss allowance
+less $25 buffer. These are unrelated to any funded program. Pass a different
+Limits object for reviewed experiments. Existing ResearchConfig governs
+contract caps, entry count, costs, participation, stop, latency and buffered
+cumulative drawdown. Position size is capped by previous volume, risk budget,
+cash, daily headroom and remaining account drawdown using stressed costs and
+double stop distance. A completed minute can invalidate capacity, never choose
+a fill. Stops, adverse gaps, conservative intrabar ordering, insufficient exits
+and stress assumptions follow the existing outright engine. No margin model,
+order book, guaranteed fills or broker-specific cost calibration.
+
+Indicators and daily allowance restart at the next session. Flatten at the
+final minute open. Carry closing cash and intraday liquidation high-water
+marks across sessions. A daily loss breach stops that session. A cumulative
+breach ends the ledger even across dates. Gaps can exceed either allowance.
+Each Day stores the session replay, opening/closing balances and account peak.
+The maximum drawdown includes open exposure. Net trade results deduct costs
+once. Win rate includes flats in the denominator. Profit factor is total wins
+over absolute losses. Expectancy is mean net cents per trade. Realized
+risk-to-reward is average absolute loss divided by average win. Undefined
+ratios return None. Net divided by maximum drawdown is descriptive only.
+Walk-forward validation, out-of-sample results and Monte Carlo remain future work.

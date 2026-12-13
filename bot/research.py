@@ -11,7 +11,7 @@ from .providers import MAX_BYTES, Snapshot, parse
 from .quality import Blocked, Window, validate, synthetic_fixture
 from .sessions import stamp
 from .strategy import analyze
-from . import adjusted
+from . import adjusted, account
 
 
 @dataclass(frozen=True)
@@ -64,6 +64,8 @@ def summary(name, result):
 
 def report(command, args, settings, market):
     cfg = settings.research
+    if command == "account":
+        return account.report(args, cfg, int(time.time()))
     if command == "strategy":
         return (f"Simulation research only. CSV/synthetic settings. 1m breakout beyond prior {cfg.levels} bars, "
                 f"EMA {cfg.fast}/{cfg.slow}, RSI {cfg.rsi} at {cfg.rsi_threshold}/{100-cfg.rsi_threshold}, "
