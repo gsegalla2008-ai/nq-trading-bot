@@ -21,3 +21,4 @@ jobs:
       - run: bash -n start.command
       - run: bash -n update.command
       - run: bash -n setup.command
+      - run: bash -n diagnose.command

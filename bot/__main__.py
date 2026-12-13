@@ -7,6 +7,7 @@ from .config import Settings
 from .database import Store
 from .daily import DailyHistory
 from .market import Market
+from .finz_auth import configuration
 from .telegram_ui import build
 
 
@@ -24,14 +25,13 @@ def main():
     with store.transaction() as db:
         if store.state(db) == "shutdown":
             raise SystemExit("Emergency stop active. Use --reset-shutdown locally.")
-    from dotenv import load_dotenv
-    load_dotenv(root / ".env", interpolate=False)
-    settings = Settings.read(os.environ)
+    env, credential = configuration(root)
+    settings = Settings.read(env)
+    if credential.issue:
+        logging.warning("Daily data disabled: %s", credential.issue)
+    if credential.shadowed:
+        logging.warning("FinzData: %s overrides another credential source", credential.source)
     logging.info("Starting simulation-only Telegram polling")
-    env = dict(os.environ)
-    keyfile = root / ".env.finz"
-    if not env.get("FINZDATA_API_KEY") and keyfile.is_file() and not keyfile.is_symlink():
-        env["FINZDATA_API_KEY"] = keyfile.read_text().strip()
     daily = DailyHistory.configure(root, env, settings.users)
     build(settings, store, Market.configure(root, env), daily).run_polling(
         allowed_updates=["message"], drop_pending_updates=True)

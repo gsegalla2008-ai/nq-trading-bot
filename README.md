@@ -10,6 +10,8 @@ and runs only while this process and Mac are awake.
 
 ## Phase 2B — optional personal daily history
 
+For HTTP 401 or connectivity issues, see [local authentication checks](docs/data.md#diagnose-finzdata-authentication-on-macos).
+
 For the existing ZIP installation, stop the bot with Ctrl-C and close database
 tools. Get your own free key at [FinzData](https://api.finzdata.com/). Review
 [license limits and availability](docs/data.md#phase-2b--finzdata-daily-history).

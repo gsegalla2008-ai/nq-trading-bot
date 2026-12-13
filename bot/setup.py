@@ -7,10 +7,11 @@ import tempfile
 import warnings
 
 from .config import Settings
+from .finz_auth import configuration, valid_key
 
 
 def save_key(root, key):
-    if not key.isascii() or not key.isprintable() or any(c.isspace() for c in key) or not key:
+    if not valid_key(key):
         raise ValueError("Invalid key")
     with tempfile.NamedTemporaryFile(mode="w", dir=root, prefix=".env.finz-", delete=False) as tmp:
         tmp.write(key + "\n")
@@ -21,13 +22,15 @@ def save_key(root, key):
 
 
 def main():
-    from dotenv import load_dotenv
     os.umask(0o077)
     root = Path(__file__).resolve().parent.parent
-    load_dotenv(root / ".env", interpolate=False)
-    if len(Settings.read(os.environ).users) != 1:
+    env, credential = configuration(root)
+    if len(Settings.read(env).users) != 1:
         sys.exit("FinzData personal use requires exactly one authorized Telegram ID.")
-    if os.getenv("FINZDATA_API_KEY", "").strip():
+    if credential.source in ("environment", ".env"):
+        if credential.issue:
+            sys.exit("Fix FINZDATA_API_KEY in " + credential.source)
+        print("Selected source:", credential.source)
         print("Using existing FINZDATA_API_KEY.")
         return
     print("Use only your own free personal research key from https://api.finzdata.com/")
@@ -37,6 +40,8 @@ def main():
     warnings.simplefilter("error", getpass.GetPassWarning)
     key = getpass.getpass("Paste API key (hidden), or press Return to leave unchanged: ").strip()
     if key:
+        if not valid_key(key):
+            sys.exit("Malformed key. Existing credential unchanged.")
         save_key(root, key)
         print("Private key saved locally.")
 

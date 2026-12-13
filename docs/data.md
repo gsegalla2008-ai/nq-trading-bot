@@ -161,3 +161,36 @@ Historical files are past observations. Delayed quotes trail the current
 market by a defined lag (CME public quotes at least ten minutes). Real-time
 feeds deliver current observations subject to processing latency and entitlements.
 Neither kind of current quote is included in the historical sample.
+
+## Diagnose FinzData authentication on macOS
+
+Use a private Terminal. Stop polling before changing a credential. If a key has
+been exposed, revoke it with FinzData before using a replacement. Never put a
+key in a command, URL, screenshot or chat.
+
+Run ./diagnose.command for local checks only. From a separate release without
+a local .env it checks ~/Downloads/nq-trading-bot-main using that installation's
+Python. From a configured checkout it uses that checkout. Setup, startup and
+diagnostics select the first nonblank FINZDATA_API_KEY in the process environment
+or .env, then the private .env.finz file. A malformed selected credential is
+rejected. Lower-priority credentials cannot override it. The sidecar must be
+an owner-only regular file with no links. Use setup.command to replace a
+sidecar key. Correct an overriding export or .env assignment at its source.
+Restart the bot after changes. A syntax check cannot prove the key is active.
+
+Run ./diagnose.command --online only with your own unexposed key. This sends
+up to two verified HTTPS GET requests to api.finzdata.com/v1/futures/daily
+using X-API-Key and CSV responses, with redirects refused. No key in the URL,
+no database writes and no Telegram or trading startup. Success requires
+validated historical bars for both roots. Check returned date ranges separately
+for freshness. Exit status 0 means the chosen check passed, 1 means an online
+request or validation failed, and 2 means configuration or usage error.
+
+The [REST documentation](https://finzdata.com/docs) distinguishes 401 (missing
+or rejected credential), 403 (permission denied) and 429 (daily limit). A 401
+cannot tell you whether the key expired, was revoked, was pasted incorrectly
+or never reached the service. Check the selected source and your account.
+For 403 check the [published free scope](https://finzdata.com/futures-data)
+and contact the provider if it differs. Do not purchase an upgrade as a fix.
+Wait for quota reset on 429. Fix certificate trust for TLS errors. Never turn
+off verification. Invalid CSV or no completed bars is a separate data issue.
