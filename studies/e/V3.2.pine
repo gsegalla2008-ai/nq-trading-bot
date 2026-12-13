@@ -1,0 +1,714 @@
+//@version=6
+indicator("MNQ V3.2 | VWAP Risk Diagnostics",
+     overlay=true,
+     max_bars_back=5000)
+
+// ============================================================
+// 1. Research-only instrument validation
+// ============================================================
+
+if not chart.is_standard or not timeframe.isminutes or timeframe.multiplier != 1 or syminfo.root != "MNQ" or syminfo.mintick != 0.25 or syminfo.pointvalue != 2
+    runtime.error("Use standard 1-minute MNQ candles with electronic trading hours.")
+
+// ============================================================
+// 2. Research dates and display settings
+// ============================================================
+
+startDate = input.time(
+     timestamp("06 Dec 2026 00:00 -0500"),
+     "Start inclusive")
+
+endDate = input.time(
+     timestamp("12 Dec 2026 00:00 -0500"),
+     "End exclusive")
+
+page = input.int(
+     1,
+     "Candidate history page",
+     minval=1,
+     maxval=1000)
+
+showCandidates = input.bool(
+     true,
+     "Show candidate table")
+
+showFunnel = input.bool(
+     true,
+     "Show entry filter breakdown")
+
+if startDate >= endDate
+    runtime.error("Invalid test dates.")
+
+// ============================================================
+// 3. Frozen V3.1 assumptions
+// ============================================================
+
+string TZ = "America/New_York"
+
+int ONE_MINUTE = 60000
+int SESSION_OPEN = 1080
+int REGULAR_OPEN = 570
+int LAST_ENTRY = 948
+int REGULAR_LAST = 959
+int WARMUP_MINUTES = 315
+
+float MAX_RISK = 50.0
+float TICK_VALUE = 0.50
+float COMMISSION = 0.75
+float SLIPPAGE_TICKS = 2.0
+float STOP_MULTIPLIER = 1.5
+
+int PAGE_SIZE = 8
+
+float ROUND_TRIP_COST = 2.0 * (COMMISSION + SLIPPAGE_TICKS * TICK_VALUE)
+
+// ============================================================
+// 4. Session timing
+// ============================================================
+
+int nyHour = hour(time, TZ)
+int nyMinute = minute(time, TZ)
+int nyClock = nyHour * 60 + nyMinute
+int nyDay = dayofweek(time, TZ)
+
+bool validOpeningDay = nyDay == dayofweek.sunday or nyDay == dayofweek.monday or nyDay == dayofweek.tuesday or nyDay == dayofweek.wednesday or nyDay == dayofweek.thursday
+
+bool validTradingDay = nyDay >= dayofweek.monday and nyDay <= dayofweek.friday
+
+bool sessionStart = nyClock == SESSION_OPEN and validOpeningDay
+
+bool regularHours = nyClock >= REGULAR_OPEN and nyClock <= REGULAR_LAST and validTradingDay
+
+bool inDateRange = time >= startDate and time < endDate
+
+bool entryWindow = time >= startDate and time + 12 * ONE_MINUTE <= endDate and nyClock >= REGULAR_OPEN and nyClock <= LAST_ENTRY and validTradingDay
+
+bool oneMinuteBar = time_close - time == ONE_MINUTE
+
+bool contiguous = not na(time[1]) and time - time[1] == ONE_MINUTE
+
+int localDate = year(time, TZ) * 10000 + month(time, TZ) * 100 + dayofmonth(time, TZ)
+
+// ============================================================
+// 5. Session state
+// ============================================================
+
+var bool sessionVerified = false
+var bool sessionHealthy = false
+
+var int sessionBars = 0
+var int verifiedStartTime = na
+
+var float cumulativePV = 0.0
+var float cumulativeVolume = 0.0
+
+var int lastCandidate = na
+
+var int eligibleSessions = 0
+var int excludedSessions = 0
+var int detectedGaps = 0
+var int verifiedStarts = 0
+
+var int trackedDate = na
+var bool trackedEligible = false
+var bool trackedExcluded = false
+var bool trackedHadCandidates = false
+
+var bool contaminatedResults = false
+
+// ============================================================
+// 6. Filter counters
+// ============================================================
+
+var int windowBars = 0
+var int readyBars = 0
+var int normalBars = 0
+var int directionalBars = 0
+var int alignedBars = 0
+var int touchBars = 0
+var int rejectionBars = 0
+var int candidateCount = 0
+
+var int longCandidates = 0
+var int shortCandidates = 0
+
+var int overRisk = 0
+var int withinRisk = 0
+
+// ============================================================
+// 7. Planned monetary risk statistics
+// ============================================================
+
+var float minimumRisk = na
+var float maximumRisk = na
+var float totalRisk = 0.0
+
+var float minimumATR = na
+var float maximumATR = na
+var float totalATR = 0.0
+
+// Research-only affordability counters.
+// These never authorize orders.
+
+var int pass25 = 0
+var int pass50 = 0
+var int pass75 = 0
+var int pass100 = 0
+var int pass150 = 0
+
+// ============================================================
+// 8. Candidate storage
+// ============================================================
+
+var array<int> candidateTimes = array.new_int()
+var array<int> candidateSides = array.new_int()
+var array<float> candidatePrices = array.new_float()
+var array<float> candidateATRs = array.new_float()
+var array<int> candidateTicks = array.new_int()
+var array<float> candidateDistances = array.new_float()
+var array<float> candidateRisks = array.new_float()
+var array<string> candidateReasons = array.new_string()
+
+// ============================================================
+// 9. Market data validation
+// ============================================================
+
+bool validPrices = not na(open) and not na(high) and not na(low) and not na(close) and open > 0 and high >= math.max(open, close) and low <= math.min(open, close) and low > 0
+
+bool validVolume = not na(volume) and volume >= 0
+
+bool validBar = oneMinuteBar and validPrices and validVolume
+
+bool unexpectedGap = not barstate.isfirst and not sessionStart and not contiguous
+
+// ============================================================
+// 10. Verified electronic session opening
+// ============================================================
+
+if sessionStart
+    sessionVerified := validBar and volume > 0
+    sessionHealthy := sessionVerified
+
+    verifiedStartTime := sessionVerified ? time : na
+    sessionBars := 0
+
+    cumulativePV := 0.0
+    cumulativeVolume := 0.0
+
+    if sessionVerified and time < endDate and time + 22 * 60 * ONE_MINUTE > startDate
+        verifiedStarts += 1
+
+// ============================================================
+// 11. Missing and corrupted data protection
+// ============================================================
+
+if not sessionStart and sessionVerified and sessionHealthy
+    if unexpectedGap or not validBar
+        if time >= startDate and time < endDate
+            detectedGaps += 1
+
+        sessionHealthy := false
+
+        if trackedHadCandidates and trackedDate == localDate and nyClock <= REGULAR_LAST
+            contaminatedResults := true
+
+if sessionVerified and sessionHealthy and not na(verifiedStartTime)
+    if time - verifiedStartTime >= 23 * 60 * ONE_MINUTE
+        sessionHealthy := false
+
+// ============================================================
+// 12. Verified session VWAP
+// ============================================================
+
+if sessionVerified and sessionHealthy and validBar
+    sessionBars += 1
+    cumulativePV += hlc3 * volume
+    cumulativeVolume += volume
+
+float v = sessionVerified and sessionHealthy and cumulativeVolume > 0 ? cumulativePV / cumulativeVolume : na
+
+// ============================================================
+// 13. Original technical indicators
+// ============================================================
+
+trend() =>
+    math.sign(ta.ema(close, 9) - ta.ema(close, 21))
+
+float f = request.security(
+     syminfo.tickerid,
+     "5",
+     trend()[1],
+     lookahead=barmerge.lookahead_on)
+
+float q = request.security(
+     syminfo.tickerid,
+     "15",
+     trend()[1],
+     lookahead=barmerge.lookahead_on)
+
+float t = trend()
+
+float r = ta.rsi(close, 14)
+float a = ta.atr(14)
+
+float priorATR = ta.sma(a[1], 20)
+
+bool normal = not na(a) and not na(priorATR) and a > 0 and priorATR > 0 and a < 2 * priorATR
+
+bool indicatorsReady = sessionBars >= WARMUP_MINUTES and not na(f) and not na(q) and not na(t) and not na(r) and not na(a) and not na(priorATR) and not na(v)
+
+// ============================================================
+// 14. Session eligibility
+// ============================================================
+
+bool sessionReady = sessionVerified and sessionHealthy and indicatorsReady
+
+bool researchBar = regularHours and inDateRange
+
+if researchBar and (na(trackedDate) or localDate != trackedDate)
+    trackedDate := localDate
+    trackedEligible := false
+    trackedExcluded := false
+    trackedHadCandidates := false
+
+    if nyClock == REGULAR_OPEN and sessionReady
+        eligibleSessions += 1
+        trackedEligible := true
+    else
+        excludedSessions += 1
+        trackedExcluded := true
+
+if researchBar and trackedEligible and not sessionReady
+    eligibleSessions := math.max(0, eligibleSessions - 1)
+
+    if not trackedExcluded
+        excludedSessions += 1
+        trackedExcluded := true
+
+    if trackedHadCandidates
+        contaminatedResults := true
+
+// ============================================================
+// 15. Original V3.1 hypothesis
+// ============================================================
+
+int s = t == 1 and r >= 55 and close > v ? 1 : t == -1 and r <= 45 and close < v ? -1 : 0
+
+bool touchVWAP = low <= v and high >= v
+
+bool directionalRejection = (close - open) * s > 0
+
+bool pull = touchVWAP and directionalRejection
+
+bool cooldownReady = na(lastCandidate) or bar_index - lastCandidate >= 10
+
+bool aligned = s != 0 and f == s and q == s
+
+bool signal = barstate.isconfirmed and entryWindow and sessionReady and trackedEligible and normal and volume > 0 and s != 0 and aligned and pull and cooldownReady
+
+// ============================================================
+// 16. Progressive filter diagnostics
+// ============================================================
+
+if barstate.isconfirmed and entryWindow
+    windowBars += 1
+
+    if sessionReady and trackedEligible
+        readyBars += 1
+
+        if normal and volume > 0
+            normalBars += 1
+
+            if s != 0
+                directionalBars += 1
+
+                if aligned
+                    alignedBars += 1
+
+                    if touchVWAP
+                        touchBars += 1
+
+                        if directionalRejection
+                            rejectionBars += 1
+
+// ============================================================
+// 17. Original monetary risk calculation
+// ============================================================
+
+int stopTicks = math.max(
+     4,
+     math.ceil(STOP_MULTIPLIER * a / syminfo.mintick))
+
+float stopDistance = stopTicks * syminfo.mintick
+
+float stopRisk = stopTicks * TICK_VALUE
+
+float plannedRisk = stopRisk + ROUND_TRIP_COST
+
+bool affordable = plannedRisk <= MAX_RISK
+
+// ============================================================
+// 18. Record every original candidate
+// ============================================================
+
+if signal
+    lastCandidate := bar_index
+    candidateCount += 1
+    trackedHadCandidates := true
+
+    if s == 1
+        longCandidates += 1
+    else
+        shortCandidates += 1
+
+    minimumRisk := na(minimumRisk) ? plannedRisk : math.min(minimumRisk, plannedRisk)
+
+    maximumRisk := na(maximumRisk) ? plannedRisk : math.max(maximumRisk, plannedRisk)
+
+    totalRisk += plannedRisk
+
+    minimumATR := na(minimumATR) ? a : math.min(minimumATR, a)
+
+    maximumATR := na(maximumATR) ? a : math.max(maximumATR, a)
+
+    totalATR += a
+
+    string reason = affordable ? "PASS RISK" : "OVER $50"
+
+    if affordable
+        withinRisk += 1
+    else
+        overRisk += 1
+
+    // Independent hypothetical budgets.
+    // No trades are generated.
+
+    if plannedRisk <= 25
+        pass25 += 1
+
+    if plannedRisk <= 50
+        pass50 += 1
+
+    if plannedRisk <= 75
+        pass75 += 1
+
+    if plannedRisk <= 100
+        pass100 += 1
+
+    if plannedRisk <= 150
+        pass150 += 1
+
+    array.push(candidateTimes, time)
+    array.push(candidateSides, s)
+    array.push(candidatePrices, close)
+    array.push(candidateATRs, a)
+    array.push(candidateTicks, stopTicks)
+    array.push(candidateDistances, stopDistance)
+    array.push(candidateRisks, plannedRisk)
+    array.push(candidateReasons, reason)
+
+// ============================================================
+// 19. Summary calculations
+// ============================================================
+
+float averageRisk = candidateCount > 0 ? totalRisk / candidateCount : na
+
+float averageATR = candidateCount > 0 ? totalATR / candidateCount : na
+
+float rejectionRate = candidateCount > 0 ? 100.0 * overRisk / candidateCount : na
+
+// ============================================================
+// 20. Display helpers
+// ============================================================
+
+money(float value) =>
+    na(value) ? "N/A" : "$" + str.tostring(value, "#.00")
+
+number(float value) =>
+    na(value) ? "N/A" : str.tostring(value, "#.###")
+
+ratioText(int value, int total) =>
+    total > 0 ? str.tostring(value) + "/" + str.tostring(total) + " (" + str.tostring(100.0 * value / total, "#.##") + "%)" : "N/A"
+
+row(table panel, int index, string title, string value, color valueColor) =>
+    table.cell(
+         panel, 0, index, title,
+         text_color=color.white,
+         text_size=size.small,
+         bgcolor=color.new(color.black, 10))
+
+    table.cell(
+         panel, 1, index, value,
+         text_color=valueColor,
+         text_size=size.small,
+         bgcolor=color.new(color.black, 10))
+
+// ============================================================
+// 21. Chart markers
+// ============================================================
+
+plot(
+     v,
+     title="Verified session VWAP",
+     color=color.orange,
+     linewidth=2)
+
+plotshape(
+     signal and not affordable,
+     title="Rejected by $50 risk",
+     style=shape.xcross,
+     location=location.abovebar,
+     color=color.red,
+     size=size.small)
+
+plotshape(
+     signal and affordable,
+     title="Within $50 planned risk",
+     style=shape.circle,
+     location=location.belowbar,
+     color=color.lime,
+     size=size.small)
+
+bgcolor(
+     researchBar and not trackedEligible ? color.new(color.red, 92) : na,
+     title="Excluded session")
+
+// ============================================================
+// 22. Dashboard definitions
+// ============================================================
+
+var table summary = table.new(
+     position.top_right,
+     2, 20,
+     bgcolor=color.new(color.black, 10),
+     frame_color=color.gray,
+     frame_width=1,
+     border_width=1)
+
+var table funnel = table.new(
+     position.top_left,
+     2, 12,
+     bgcolor=color.new(color.black, 10),
+     frame_color=color.gray,
+     frame_width=1,
+     border_width=1)
+
+var table history = table.new(
+     position.bottom_center,
+     8, 10,
+     bgcolor=color.new(color.black, 10),
+     frame_color=color.gray,
+     frame_width=1,
+     border_width=1)
+
+// ============================================================
+// 23. Risk summary dashboard
+// ============================================================
+
+if barstate.islast
+    string status = "RESEARCH ONLY"
+    color statusColor = color.aqua
+
+    if contaminatedResults
+        status := "INVALID - DISCARD"
+        statusColor := color.red
+    else if eligibleSessions == 0
+        status := "INSUFFICIENT DATA"
+        statusColor := color.red
+    else if candidateCount == 0
+        status := "NO CANDIDATES"
+        statusColor := color.orange
+    else if withinRisk == 0
+        status := "ALL OVER RISK"
+        statusColor := color.orange
+
+    row(summary, 0, "MNQ V3.2", status, statusColor)
+
+    row(summary, 1, "Verified ETH starts", str.tostring(verifiedStarts), color.white)
+
+    row(summary, 2, "Eligible sessions", str.tostring(eligibleSessions), color.lime)
+
+    row(summary, 3, "Excluded sessions", str.tostring(excludedSessions), color.orange)
+
+    row(summary, 4, "Integrity failures", str.tostring(detectedGaps), color.orange)
+
+    row(summary, 5, "Candidates", str.tostring(candidateCount), color.aqua)
+
+    row(summary, 6, "Long / Short", str.tostring(longCandidates) + " / " + str.tostring(shortCandidates), color.white)
+
+    row(summary, 7, "Rejected over $50", str.tostring(overRisk), color.red)
+
+    row(summary, 8, "Risk rejection rate", na(rejectionRate) ? "N/A" : str.tostring(rejectionRate, "#.##") + "%", color.orange)
+
+    row(summary, 9, "Minimum risk", money(minimumRisk), color.white)
+
+    row(summary, 10, "Average risk", money(averageRisk), color.yellow)
+
+    row(summary, 11, "Maximum risk", money(maximumRisk), color.white)
+
+    row(summary, 12, "Average ATR", number(averageATR), color.white)
+
+    row(summary, 13, "ATR min / max", number(minimumATR) + " / " + number(maximumATR), color.white)
+
+    row(summary, 14, "$25 hypothetical", ratioText(pass25, candidateCount), color.silver)
+
+    row(summary, 15, "$50 ORIGINAL", ratioText(pass50, candidateCount), color.yellow)
+
+    row(summary, 16, "$75 hypothetical", ratioText(pass75, candidateCount), color.silver)
+
+    row(summary, 17, "$100 hypothetical", ratioText(pass100, candidateCount), color.silver)
+
+    row(summary, 18, "$150 hypothetical", ratioText(pass150, candidateCount), color.silver)
+
+    row(summary, 19, "Execution", "NO ORDERS", color.aqua)
+
+// ============================================================
+// 24. Progressive filter breakdown
+// ============================================================
+
+if barstate.islast and showFunnel
+    row(funnel, 0, "ENTRY FILTER", "REMAINING", color.aqua)
+
+    row(funnel, 1, "Time window", str.tostring(windowBars), color.white)
+
+    row(funnel, 2, "Session ready", str.tostring(readyBars), color.white)
+
+    row(funnel, 3, "ATR + volume", str.tostring(normalBars), color.white)
+
+    row(funnel, 4, "EMA + RSI + VWAP", str.tostring(directionalBars), color.white)
+
+    row(funnel, 5, "5m + 15m aligned", str.tostring(alignedBars), color.white)
+
+    row(funnel, 6, "VWAP touched", str.tostring(touchBars), color.orange)
+
+    row(funnel, 7, "Directional candle", str.tostring(rejectionBars), color.orange)
+
+    row(funnel, 8, "After cooldown", str.tostring(candidateCount), color.aqua)
+
+    row(funnel, 9, "Within $50 risk", str.tostring(withinRisk), color.lime)
+
+    row(funnel, 10, "Round-trip reserve", money(ROUND_TRIP_COST), color.white)
+
+    row(funnel, 11, "ATR ceiling", "15.50 pts", color.yellow)
+
+// ============================================================
+// 25. Individual candidate history
+// ============================================================
+
+if barstate.islast and showCandidates
+    int totalCandidates = array.size(candidateTimes)
+
+    int totalPages = math.max(
+         1,
+         int(math.ceil(totalCandidates / 8.0)))
+
+    int effectivePage = math.min(page, totalPages)
+
+    int firstIndex = (effectivePage - 1) * PAGE_SIZE
+
+    table.cell(history, 0, 0, "Date / Time ET", bgcolor=color.navy, text_color=color.white, text_size=size.small)
+    table.cell(history, 1, 0, "Side", bgcolor=color.navy, text_color=color.white, text_size=size.small)
+    table.cell(history, 2, 0, "Ref close", bgcolor=color.navy, text_color=color.white, text_size=size.small)
+    table.cell(history, 3, 0, "ATR", bgcolor=color.navy, text_color=color.white, text_size=size.small)
+    table.cell(history, 4, 0, "Stop pts", bgcolor=color.navy, text_color=color.white, text_size=size.small)
+    table.cell(history, 5, 0, "Ticks", bgcolor=color.navy, text_color=color.white, text_size=size.small)
+    table.cell(history, 6, 0, "Risk USD", bgcolor=color.navy, text_color=color.white, text_size=size.small)
+    table.cell(history, 7, 0, "Risk decision", bgcolor=color.navy, text_color=color.white, text_size=size.small)
+
+    for k = 0 to PAGE_SIZE - 1
+        int idx = firstIndex + k
+        int displayRow = k + 1
+
+        if idx < totalCandidates
+            int candidateTime = array.get(candidateTimes, idx)
+            int candidateSide = array.get(candidateSides, idx)
+
+            float candidatePrice = array.get(candidatePrices, idx)
+            float candidateATR = array.get(candidateATRs, idx)
+
+            int candidateStopTicks = array.get(candidateTicks, idx)
+
+            float candidateStopDistance = array.get(candidateDistances, idx)
+            float candidateRisk = array.get(candidateRisks, idx)
+
+            string candidateReason = array.get(candidateReasons, idx)
+
+            color riskColor = candidateRisk > MAX_RISK ? color.red : color.lime
+
+            color sideColor = candidateSide == 1 ? color.lime : color.orange
+
+            table.cell(
+                 history, 0, displayRow,
+                 str.format_time(candidateTime, "MM-dd HH:mm", TZ),
+                 text_color=color.white,
+                 text_size=size.small)
+
+            table.cell(
+                 history, 1, displayRow,
+                 candidateSide == 1 ? "LONG" : "SHORT",
+                 text_color=sideColor,
+                 text_size=size.small)
+
+            table.cell(
+                 history, 2, displayRow,
+                 str.tostring(candidatePrice, format.mintick),
+                 text_color=color.white,
+                 text_size=size.small)
+
+            table.cell(
+                 history, 3, displayRow,
+                 number(candidateATR),
+                 text_color=color.white,
+                 text_size=size.small)
+
+            table.cell(
+                 history, 4, displayRow,
+                 number(candidateStopDistance),
+                 text_color=color.white,
+                 text_size=size.small)
+
+            table.cell(
+                 history, 5, displayRow,
+                 str.tostring(candidateStopTicks),
+                 text_color=color.white,
+                 text_size=size.small)
+
+            table.cell(
+                 history, 6, displayRow,
+                 money(candidateRisk),
+                 text_color=riskColor,
+                 text_size=size.small)
+
+            table.cell(
+                 history, 7, displayRow,
+                 candidateReason,
+                 text_color=riskColor,
+                 text_size=size.small)
+
+        else
+            for col = 0 to 7
+                table.cell(
+                     history, col, displayRow, "",
+                     text_color=color.white,
+                     text_size=size.small)
+
+    table.cell(
+         history, 0, 9,
+         "Page " + str.tostring(effectivePage) + "/" + str.tostring(totalPages),
+         bgcolor=color.navy,
+         text_color=color.white,
+         text_size=size.small)
+
+    table.cell(
+         history, 1, 9,
+         "Research",
+         bgcolor=color.navy,
+         text_color=color.white,
+         text_size=size.small)
+
+    table.cell(
+         history, 2, 9,
+         "No fills",
+         bgcolor=color.navy,
+         text_color=color.white,
+         text_size=size.small)
