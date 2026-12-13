@@ -154,3 +154,50 @@ Run offline tests after installation:
 Install requirements for the complete suite. No real token is needed.
 Before considering Lucid Trading, independently verify API access, automation
 permission, market data rights, account-specific risk rules and session boundaries.
+
+## MarketParquet adjusted historical research only
+
+For one authorized private user. Review [the licensing notes](docs/data.md)
+and [source terms](https://marketparquet.com/terms) before evaluation.
+Leave the original April 6–10, 2026 ZIP at
+`~/Downloads/futures_intraday_sample.zip`. Stop the existing bot and close
+SQLite clients. From a separate trusted copy of this release run
+`python3.12 -I migrate.command && bash "$HOME/Downloads/nq-trading-bot-main/start.command"`.
+Startup installs PyArrow. No new keys or settings required. Confirm paused
+with /status. Send /quality parquet then /backtest parquet MNQ or
+/backtest parquet NQ. Omit the symbol to inspect both. The existing
+/quality synthetic and /backtest synthetic remain separate.
+
+These commands read five fingerprinted Snappy Parquet files directly from
+the ZIP on demand. No downloads, extraction, persistent cache, raw Telegram
+rows or integration with quotes, signals, execution or account performance.
+A revised sample needs separate review. Expected fields in order are
+timestamp (naive microseconds), symbol and asset_type (UTF-8), then open,
+high, low, close and volume (float64, volume must represent positive whole units).
+Only Futures NQ and MNQ are evaluated. Interpret Eastern minute opens in UTC
+and reconstruct 18:00–16:59 Eastern sessions across civil dates. This calendar
+is specific to these five trade dates. Each requires 1,380 ordered unique
+minutes. Session checks include ranges, prices, volume and movement limits.
+April 6 lacks the Sunday open. April 8 exceeds the default movement limit.
+An exclusion does not establish a vendor error.
+
+Ratio-adjusted continuous history has no verified contract identity or
+point-in-time adjustment vintage. Preserve float prices without tick rounding.
+Reset indicators, risk and exposure each session. No roll stitching.
+A decision uses closed prefixes only. Entry references the open after the
+configured waiting bars. Prior volume limits size. Current volume can only
+invalidate the experiment. Insufficient exit capacity invalidates the run.
+A stop uses ATR with a minimum distance. Adverse opening gaps use the open.
+Stress adds one waiting bar, halves capacity, doubles spread and slippage
+and uses the adverse extreme on intrabar stops. Last-minute open is the
+scheduled exit. Drawdown assumes favorable then adverse extremes within
+a held bar. Risk reserves twice the stop plus stressed costs. Gaps can exceed it.
+
+All MP_ settings use hundredths of a basis point of requested reference
+notional. Defaults charge 0.25 bp commission per side, 1 bp round-trip
+spread and 0.75 bp slippage per side. Stop floor 2 bp, risk 20 bp,
+drawdown 50 bp less 15 bp buffer. These illustrative costs cannot recover
+executable fills, real commissions or dollar returns. Results require both
+scenarios to complete. With default participation limits the inspected
+sample yields no accepted pairs. Whole-session exclusions can create
+selection bias. Never infer profitability or funded-account eligibility.

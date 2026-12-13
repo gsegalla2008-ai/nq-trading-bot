@@ -128,7 +128,7 @@ success. No new dependency or paid plan is needed.
 
 ## Alternative free continuous-series samples
 
-Checked 13 December 2026. **MarketParquet's free futures sample** is the
+Checked 13 December 2026. **MarketParquet's free futures sample** is
 an option for a short format evaluation with both NQ
 and MNQ, without starting a trial or adding a payment method. Its [NQ / MNQ
 guide](https://marketparquet.com/guides/free-nq-mnq-futures-historical-data)
@@ -137,8 +137,8 @@ The [documented API](https://marketparquet.com/documentation) also exposes
 roughly one year of daily futures history with a free account and a limit of
 60 requests per minute per key. A week is insufficient to evaluate profitability.
 
-**Integration boundary.** A research-only adapter could download the official
-sample once, read Parquet without extracting arbitrary paths, and tag rows as
+**Integration boundary.** The manual parquet commands read the local ZIP in memory,
+verify the inspected minute file hashes and classify rows as
 historical continuous ratio-adjusted NQ or MNQ. See [NQ](https://marketparquet.com/data/futures/nq)
 and [MNQ](https://marketparquet.com/data/futures/mnq). Those bars are not
 dated contract prints. Do not assign an expiry, round to fit the tick grid,

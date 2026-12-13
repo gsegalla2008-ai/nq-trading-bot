@@ -18,6 +18,7 @@ HELP = ("Simulation only. Live orders disabled.\n"
         "/data — provider, coverage and freshness\n"
         "/market /price /indicators /session — read-only CME data\n"
         "/strategy /quality /backtest — offline research. Try /backtest synthetic\n"
+        "/quality parquet or /backtest parquet [NQ|MNQ] — adjusted historical research only\n"
         "/shutdown — emergency stop, requires local reset")
 
 
