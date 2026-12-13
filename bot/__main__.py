@@ -17,7 +17,7 @@ def main():
     args = parser.parse_args()
     os.umask(0o077)
     root = Path(__file__).resolve().parent.parent
-    store = Store(root / "simulation.sqlite3")
+    store = Store(root / "simulation.sqlite3", protected=True)
     if args.reset_shutdown:
         store.change("reset")
         logging.info("Shutdown reset to paused. Restart manually.")

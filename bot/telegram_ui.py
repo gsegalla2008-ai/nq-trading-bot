@@ -76,7 +76,7 @@ class Controller:
                     context.application.stop_running()
             else:
                 reply = self.store.report(command, self.settings.limits)
-                if command == "risk":
+                if command == "risk" and not self.store.protected:
                     from .account import Limits
                     limits, cfg = Limits(), self.settings.research
                     reply += (f"\nSeparate offline account and synthetic paper test only. "

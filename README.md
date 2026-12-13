@@ -75,7 +75,7 @@ control. Other messages are ignored.
 | /session | Regular Chicago schedule estimate, including DST |
 | /positions | Show up to 50 open simulated positions |
 | /performance | Show gross closed contract-ticks per symbol, excluding fees and slippage |
-| /risk | Operational count caps and separate offline USD budgets |
+| /risk | Simulator exposure, monetary limits and latched locks |
 | /paper synthetic | In-memory software rehearsal with a virtual clock |
 | /criteria | Versioned research thresholds, never a trading authorization |
 | /pause | Block new entries while allowing simulated closes |
@@ -138,14 +138,9 @@ startup and installing dependencies to ./start.command.
 - bot/providers.py validates snapshots. bot/market.py manages polling and
   market.sqlite3. bot/sessions.py and bot/indicators.py provide calculations.
   bot/strategy.py keeps signals unavailable.
-- bot/execution.py provides Simulator.enter(symbol, side, quantity, tick) and
-  close(trade_id, tick). Callers must supply actual integer tick indices, not
-  decimal prices. Each entry creates a separate position. Closes are full only.
-  No Telegram command submits fills. Synthetic research is separate from this ledger.
-- bot/risk.py caps total gross open contracts across both symbols
-  (MAX_OPEN_CONTRACTS, default 1) and successful entries per UTC calendar day
-  (MAX_DAILY_ENTRIES, default 3). These are engineering defaults. The persistent ledger
-  is separate from the research engine’s monetary risk model.
+- The application enables the [persistent simulator guard](docs/monetary.md).
+  The former enter and close methods are blocked on the protected ledger.
+  No Telegram command supplies marks or fills. Forward paper remains disabled.
 - bot/database.py serializes state checks, limit checks and writes in SQLite.
 
 Run offline tests after installation:

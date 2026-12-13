@@ -14,11 +14,21 @@ class Simulator:
     store: Store
     limits: Limits
 
+    def event(self, action, seq, stamp, tick, **kwargs):
+        from .monetary import apply
+        return apply(self.store, self.limits, action, seq, stamp, tick, **kwargs)
+
+    def _legacy_only(self, db):
+        if (self.store.protected or db.execute("PRAGMA user_version").fetchone()[0]
+                or db.execute("SELECT 1 FROM sqlite_master WHERE name='monetary_v1'").fetchone()):
+            raise PermissionError("Unprotected fills disabled on monetary ledger")
+
     def enter(self, symbol, side, quantity, tick):
         validate_tick(tick)
         if symbol not in ("NQ", "MNQ") or side not in ("long", "short"):
             raise ValueError("Invalid instrument or side")
         with self.store.transaction() as db:
+            self._legacy_only(db)
             if self.store.state(db) != "running":
                 raise PermissionError("Simulation stopped")
             self.limits.check(*self.store.usage(db), quantity)
@@ -28,6 +38,7 @@ class Simulator:
     def close(self, trade_id, tick):
         validate_tick(tick)
         with self.store.transaction() as db:
+            self._legacy_only(db)
             if self.store.state(db) == "shutdown":
                 raise PermissionError("Emergency shutdown")
             changed = db.execute("""UPDATE trades SET exit=?, closed=CURRENT_TIMESTAMP
