@@ -17,6 +17,7 @@ class MigrationTests(unittest.TestCase):
         self.api = runpy.run_path("migrate.command")
         self.install = self.api["install"]
         (self.old / ".env").write_bytes(os.urandom(80))
+        (self.old / ".env.finz").write_bytes(os.urandom(40))
         (self.old / ".venv").mkdir()
         (self.old / "market-data").mkdir()
         (self.old / "market-data/bars.csv").touch()

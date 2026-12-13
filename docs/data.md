@@ -20,7 +20,53 @@ establish those rights. Keep data disabled if unsure. No redistribution of
 vendor data or sample bars is included. Delete expired cache files with the
 bot stopped if required by the license. The cache has no automatic expiry.
 
-## Use a licensed file first
+## Phase 2B — FinzData daily history
+
+Reviewed 13 December 2026. FinzData advertises the latest 30 calendar days of
+daily bars for [NQ](https://finzdata.com/futures/nq) and
+[MNQ](https://finzdata.com/futures/mnq). The [free API](https://api.finzdata.com/)
+requires a personal account and no card, with 1,000 calls/day. No purchase,
+checkout, billing, intraday or streaming endpoint is used. **Availability is
+conditional.** Both public coverage tables show November 10, 2026 as their
+last daily date. Those tables alone do not verify current delivery. A free
+account must return valid dated bars in the requested window for import to
+succeed. Check /data. If access is denied, verify your key and free futures
+entitlement with the provider. Do not upgrade automatically. No valid records
+means unavailable. No public prices, proxy tickers or fixtures are substituted.
+
+[Terms §§2, 4–6 and 12](https://finzdata.com/terms) restrict free use to one
+individual's personal research and trading. Keep the key and SQLite cache
+private, including all backups. No raw redistribution, shared account, business
+or prop-firm use. Retain source credits and follow any additional vendor terms.
+If rights end, stop access and remove data no longer licensed, including backups.
+This integration gates retrieval on exactly one configured Telegram user, who
+must be the key holder. Only metadata and derived indicators are reported.
+No Telegram command exports daily OHLCV. No signals or execution consume them.
+
+The [futures API](https://finzdata.com/futures-data) documents continuous series
+and adjust=none. Requests use the fixed HTTPS /v1/futures/daily route with
+the X-API-Key header, continuous=true, adjust=none and format=csv. Automatic
+polling runs at startup and every six hours, retrying after one hour on failure.
+It requests both roots and discards the current Chicago date. Expected columns
+are date (or trade_date), contract, open, high, low, close, volume. Only an
+explicit dated front contract is accepted. Unrecognized headers, root changes,
+invalid ticks, impossible ranges, backward rolls or conflicting duplicates
+invalidate that root's response. Invalid responses keep the prior cache.
+Each valid rolling snapshot replaces the root atomically in market.sqlite3,
+table finz_daily. DailyHistory.history(root, today) returns ordered DailyBar
+objects plus the fetch timestamp. This is a rolling cache, not a long-term archive.
+
+The vendor chooses roll dates. Prices remain unadjusted. /data shows the
+first and last Chicago trade dates, latest successful fetch time in UTC, and
+contract transitions. Dates are trade dates, not fabricated intraday timestamps.
+Data is stale after a failed request, more than 24 hours without a refresh, or
+a last session over four calendar days old. Daily history is never labeled
+real-time or delayed. /indicators resets EMA 9/21 and Wilder RSI/ATR 14 at
+rolls and missing weekdays (conservatively including holidays). Short windows
+may not warm up all indicators. Session VWAP cannot be inferred from daily
+bars. The optional minute feed below stays separate.
+
+## Optional one-minute snapshot
 
 1. Obtain an authorized one-minute trade-bar export for one actual CME outright.
    Verify the exchange, expiry, timestamps, unadjusted point units and trade
@@ -80,10 +126,10 @@ success. No new dependency or paid plan is needed.
   open and positive total volume. No gap filling. Results can differ from charts
   using settlement bars, other sessions, longer warmups or continuous symbols.
 
-## Zero-cost development recommendation
+## Alternative free continuous-series samples
 
 Checked 13 December 2026. **MarketParquet's free futures sample** is the
-best fit for a repeatable, short, private development exercise with both NQ
+an option for a short format evaluation with both NQ
 and MNQ, without starting a trial or adding a payment method. Its [NQ / MNQ
 guide](https://marketparquet.com/guides/free-nq-mnq-futures-historical-data)
 offers a static ZIP for April 6–10, 2026 (one-minute through hourly bars).
