@@ -1,0 +1,38 @@
+//@version=6
+indicator("MNQ exploratory B_vwap | adjusted chart observations only", overlay=true)
+if timeframe.in_seconds() != 60 or syminfo.root != "MNQ" or not chart.is_standard
+    runtime.error("Use standard 1-minute MNQ candles")
+trend() =>
+    math.sign(ta.ema(close, 9) - ta.ema(close, 21))
+f = request.security(syminfo.tickerid, "5", trend()[1], lookahead=barmerge.lookahead_on)
+q = request.security(syminfo.tickerid, "15", trend()[1], lookahead=barmerge.lookahead_on)
+v = ta.vwap(hlc3, timeframe.change("1D"))
+r = ta.rsi(close, 14)
+a = ta.atr(14)
+normal = a > 0 and a < 2 * ta.sma(a[1], 20)
+up = ta.highest(high[1], 20)
+dn = ta.lowest(low[1], 20)
+t = trend()
+s = t == 1 and r >= 55 and close > v ? 1 : t == -1 and r <= 45 and close < v ? -1 : 0
+br = s == 1 ? close > up : s == -1 and close < dn
+edge = s == 1 ? up[1] : dn[1]
+clock = hour(time, "America/New_York") * 60 + minute(time, "America/New_York")
+day = clock >= 570 and clock <= 948
+condition = low <= v and high >= v and (close - open) * s > 0
+var int last = na
+var int count = 0
+var float total = 0.0
+var int invalid = 0
+var table panel = table.new(position.top_right, 1, 1)
+ok = barstate.isconfirmed and day and normal and volume > 0 and s != 0 and f == s and q == s and condition and (na(last) or bar_index - last >= 10)
+if ok
+    last := bar_index
+if barstate.isconfirmed and ok[11]
+    if time - time[11] == 660000 and open[9] > 0
+        total += 10000 * s[11] * (close / open[9] - 1)
+        count += 1
+    else
+        invalid += 1
+if barstate.islast
+    table.cell(panel, 0, 0, invalid > 0 ? "INVALID gap" : "B_vwap completed " + str.tostring(count) + " | mean bp " + (count > 0 ? str.tostring(total / count, "#.###") : "n/a"), bgcolor=color.white, text_color=color.black)
+plotshape(ok, style=shape.circle, location=location.abovebar, color=color.orange, size=size.tiny)
