@@ -405,3 +405,9 @@ licensed stream, verified exchange clock and flat deadline, persistent
 isolated journal, atomic event identities, restart reconciliation, marked
 equity including costs, protective exits, independent kill latch and tested
 disconnect handling. Never derive new risk capacity from the old database.
+
+## Phase 6B offline checks
+See [private diagnostics](docs/phase6b.md). Use /quality mnq10 for
+single-user adjusted timing diagnostics and /lucid for blocked readiness.
+The optional synthetic SQLite journal is CLI-only. No operational migration
+of accounting, broker, signal delivery or forward feed is enabled.

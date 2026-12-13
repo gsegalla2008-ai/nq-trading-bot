@@ -7,7 +7,7 @@ from .strategy import signals
 from .research import report as research_report
 
 MARKET_COMMANDS = ("data", "market", "price", "indicators", "session")
-RESEARCH_COMMANDS = ("paper", "criteria", "readiness", "stress", "account", "strategy", "quality", "backtest")
+RESEARCH_COMMANDS = ("lucid", "paper", "criteria", "readiness", "stress", "account", "strategy", "quality", "backtest")
 COMMANDS = RESEARCH_COMMANDS + MARKET_COMMANDS + ("start", "help", "status", "signals", "positions", "performance",
             "risk", "pause", "resume", "shutdown")
 HELP = ("Simulation only. Live orders disabled.\n"
@@ -22,6 +22,7 @@ HELP = ("Simulation only. Live orders disabled.\n"
         "/backtest parquet MNQ events 1 or /backtest parquet NQ sensitivity\n"
         "/account synthetic — multi-session software test only\n"
         "/readiness and /stress synthetic — offline checks only\n"
+        "/quality mnq10 — private adjusted audit. /lucid — offline rules only\n"
         "/paper synthetic — isolated exercise only. /criteria — research gates\n"
         "/shutdown — emergency stop, requires local reset")
 

@@ -64,6 +64,16 @@ def summary(name, result):
 
 def report(command, args, settings, market):
     cfg = settings.research
+    if command == "lucid":
+        return ("OFFLINE REFERENCE ONLY | Flex 25K evaluation: USD 1250 target, "
+                "1000 EOD trail, 40% standard consistency. Funded rules differ. "
+                "16:45 Eastern cutoff conflicts with generic exit. API, licensing and "
+                "operational dollar protection unresolved. BLOCKED.")
+    if command == "quality" and args == ("mnq10",):
+        if len(settings.users) != 1:
+            return "Private adjusted audit requires one authorized user."
+        from .tensecond import report as sample_report
+        return sample_report()
     if command == "paper":
         from .paper import report as paper_report
         return paper_report(args, cfg)
