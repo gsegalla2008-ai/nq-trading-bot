@@ -46,7 +46,7 @@ def price(value):
     return float(number)
 
 
-def parse(data, contract, start, end):
+def parse(data, contract, start, end, *, strict=False):
     rows = csv.DictReader(io.StringIO(data.decode("utf-8-sig"), newline=""), strict=True)
     names = rows.fieldnames or []
     required = {"ts_event", "symbol", "open", "high", "low", "close", "volume"}
@@ -58,12 +58,24 @@ def parse(data, contract, start, end):
             raise ValueError("Malformed row or contract mismatch")
         if "rtype" in row and row["rtype"] != "33":
             raise ValueError("Expected OHLCV-1m")
+        if strict:
+            if not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}[T ][0-9]{2}:[0-9]{2}"
+                                r"(?::00(?:[.]0+)?)?(?:Z|[+-][0-9]{2}:[0-9]{2})", row["ts_event"]):
+                raise ValueError("Invalid minute precision")
+            for key, value in row.items():
+                if key.lower() in ("kind", "data_kind", "source_kind", "market_kind"):
+                    if value.lower() != "historical":
+                        raise ValueError("Incompatible data provenance")
+                if key.lower() in ("synthetic", "is_synthetic") and value.lower() not in ("0", "false"):
+                    raise ValueError("Synthetic input")
         date = datetime.fromisoformat(row["ts_event"])
         if date.tzinfo is None or date.second or date.microsecond:
             raise ValueError("Expected timezone-aware minute")
         ts = int(date.timestamp())
         if ts < 0 or ts >= end or session(ts)[1] is None:
             raise ValueError("Future or off-session bar")
+        if strict and (ts < start or ts + 60 > end or (bars and ts <= next(reversed(bars)))):
+            raise ValueError("Duplicate, out of order or incomplete minute")
         if ts < start or ts + 60 > end:
             continue
         o, h, low, c = (price(row[key]) for key in ("open", "high", "low", "close"))

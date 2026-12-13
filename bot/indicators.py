@@ -25,13 +25,13 @@ def calculate(bars):
     return {**trend(tail), "Session VWAP (HLC3 approx.)": vwap}
 
 
-def trend(tail):
+def trend(tail, fast=9, slow=21, rsi=14, atr=14):
     """Compute on one validated, contiguous segment at a single frequency."""
     closes = [b.close for b in tail]
     changes = [b - a for a, b in zip(closes, closes[1:])]
-    gain = smooth([max(x, 0) for x in changes], 14, 1/14)
-    loss = smooth([max(-x, 0) for x in changes], 14, 1/14)
+    gain = smooth([max(x, 0) for x in changes], rsi, 1/rsi)
+    loss = smooth([max(-x, 0) for x in changes], rsi, 1/rsi)
     ranges = [max(b.high, a.close) - min(b.low, a.close) for a, b in zip(tail, tail[1:])]
-    return {"EMA 9": smooth(closes, 9, 2/10), "EMA 21": smooth(closes, 21, 2/22),
-            "RSI 14": 100 * gain / (gain + loss) if gain is not None and gain + loss else None,
-            "ATR 14": smooth(ranges, 14, 1/14)}
+    return {f"EMA {fast}": smooth(closes, fast, 2/(fast+1)), f"EMA {slow}": smooth(closes, slow, 2/(slow+1)),
+            f"RSI {rsi}": 100 * gain / (gain + loss) if gain is not None and gain + loss else None,
+            f"ATR {atr}": smooth(ranges, atr, 1/atr)}

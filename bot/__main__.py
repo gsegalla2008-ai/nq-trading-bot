@@ -22,9 +22,9 @@ def main():
         store.change("reset")
         logging.info("Shutdown reset to paused. Restart manually.")
         return
-    with store.transaction() as db:
-        if store.state(db) == "shutdown":
-            raise SystemExit("Emergency stop active. Use --reset-shutdown locally.")
+    # Never carry a running state across launches. A shutdown stays latched.
+    if store.change("pause") == "shutdown":
+        raise SystemExit("Emergency stop active. Use --reset-shutdown locally.")
     env, credential = configuration(root)
     settings = Settings.read(env)
     if credential.issue:

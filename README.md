@@ -2,11 +2,18 @@
 
 Read the [mandatory risk policy](RISK_POLICY.md) and [contributor instructions](AGENTS.md). Targets for future development are distinct from current capabilities.
 
-Simulation-only NQ/MNQ infrastructure. Starts paused on first use. There is no live
-order API, broker, Lucid Trading connection, bundled price feed or strategy. Resuming
+Simulation-only NQ/MNQ infrastructure. Starts paused on every launch unless emergency shutdown is latched. There is no live
+order API, broker, Lucid Trading connection, bundled price feed or live strategy. Resuming
 allows the Python simulator to accept inputs. It does not generate trades.
 No paid data or cloud service is required. Telegram polling needs internet
 and runs only while this process and Mac are awake.
+
+## Phase 3 — offline intraday research
+
+See [research controls and assumptions](docs/research.md). Try /strategy,
+then /quality synthetic and /backtest synthetic. These explicit test runs
+do not need a data subscription. Historical runs require a reviewed local
+minute file. No daily FinzData input, account changes or executable signals.
 
 ## Phase 2B — optional personal daily history
 
@@ -45,7 +52,8 @@ paste it in chat. Exported variables override .env. Restart after changes.
 Run ./start.command again, then send /status privately to the bot.
 Use one process per token and database. Pending Telegram messages are dropped
 on startup, so repeat any commands sent while offline. Ctrl-C stops polling
-without changing the persisted state. Logs go to the terminal.
+without changing the persisted state. At startup, any running state resets to paused.
+Read-only research does not require /resume. Logs go to the terminal.
 
 ## Controls
 
@@ -57,6 +65,9 @@ control. Other messages are ignored.
 | /start, /help | List controls without changing state |
 | /status | Show stored state and simulation mode |
 | /signals | Report disabled strategy |
+| /strategy | Describe offline rules and monetary limits |
+| /quality | Validate the approved replay window and show indicator context |
+| /backtest | Compare base and stressed one-session simulations |
 | /data | Provider, historical coverage, contract changes, fetch time and staleness |
 | /market | Configured contract, source type, cache and freshness |
 | /price | Last completed one-minute close and time |
@@ -128,11 +139,11 @@ startup and installing dependencies to ./start.command.
 - bot/execution.py provides Simulator.enter(symbol, side, quantity, tick) and
   close(trade_id, tick). Callers must supply actual integer tick indices, not
   decimal prices. Each entry creates a separate position. Closes are full only.
-  No Telegram command submits fills. Only tests supply synthetic fixtures.
+  No Telegram command submits fills. Synthetic research is separate from this ledger.
 - bot/risk.py caps total gross open contracts across both symbols
   (MAX_OPEN_CONTRACTS, default 1) and successful entries per UTC calendar day
-  (MAX_DAILY_ENTRIES, default 3). These are engineering defaults. The simulator
-  has no monetary loss, margin or trailing drawdown model.
+  (MAX_DAILY_ENTRIES, default 3). These are engineering defaults. The persistent ledger
+  is separate from the research engine’s monetary risk model.
 - bot/database.py serializes state checks, limit checks and writes in SQLite.
 
 Run offline tests after installation:
@@ -140,7 +151,6 @@ Run offline tests after installation:
     .venv/bin/python -m unittest -v
     bash -n start.command
 
-Core tests also run with plain Python 3.11+ without dependencies. The handler
-registration test skips without python-telegram-bot. No real token is needed.
+Install requirements for the complete suite. No real token is needed.
 Before considering Lucid Trading, independently verify API access, automation
 permission, market data rights, account-specific risk rules and session boundaries.

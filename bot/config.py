@@ -1,6 +1,8 @@
 from dataclasses import dataclass, field
 
 from .risk import Limits
+from .research_config import ResearchConfig
+from .research import Review
 
 
 @dataclass(frozen=True)
@@ -8,6 +10,8 @@ class Settings:
     token: str = field(repr=False)
     users: frozenset[int]
     limits: Limits
+    research: ResearchConfig = ResearchConfig()
+    review: Review = Review()
 
     @classmethod
     def read(cls, env):
@@ -19,4 +23,6 @@ class Settings:
             raise ValueError("Configure token and positive numeric Telegram user IDs")
         limits = Limits(int(env.get("MAX_OPEN_CONTRACTS", "1")),
                         int(env.get("MAX_DAILY_ENTRIES", "3")))
-        return cls(token, frozenset(map(int, ids)), limits)
+        review = Review(env.get("RESEARCH_SHA256", ""), env.get("RESEARCH_END_UTC", ""),
+                        env.get("RESEARCH_APPROVED") == "yes")
+        return cls(token, frozenset(map(int, ids)), limits, ResearchConfig.read(env, limits), review)

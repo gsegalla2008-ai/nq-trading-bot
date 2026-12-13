@@ -115,3 +115,19 @@ class Tests(unittest.TestCase):
         settings = replace(self.settings, token=f"1:{token_hex()}")
         app = build(settings, self.db)
         self.assertEqual({name for h in app.handlers[0] for name in h.commands}, set(COMMANDS))
+
+    def test_launch_pauses_existing_running_state_and_preserves_shutdown(self):
+        from unittest.mock import patch
+        from bot import __main__ as app
+        self.db.change("resume")
+        with patch.object(app, "Store", return_value=self.db), patch.object(app, "build") as build, \
+                patch.object(app, "configuration", return_value=(self.env, Obj(issue="", shadowed=False))), \
+                patch.object(app.os, "umask"), patch("sys.argv", ["bot"]):
+            app.main()
+            build.return_value.run_polling.assert_called_once()
+            self.assertIn("paused", self.send("status"))
+            self.db.change("shutdown")
+            with self.assertRaisesRegex(SystemExit, "Emergency stop"):
+                app.main()
+            self.assertIn("shutdown", self.send("status"))
+            build.assert_called_once()
