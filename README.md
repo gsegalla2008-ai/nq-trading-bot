@@ -75,7 +75,9 @@ control. Other messages are ignored.
 | /session | Regular Chicago schedule estimate, including DST |
 | /positions | Show up to 50 open simulated positions |
 | /performance | Show gross closed contract-ticks per symbol, excluding fees and slippage |
-| /risk | Show shared usage and limits |
+| /risk | Operational count caps and separate offline USD budgets |
+| /paper synthetic | In-memory software rehearsal with a virtual clock |
+| /criteria | Versioned research thresholds, never a trading authorization |
 | /pause | Block new entries while allowing simulated closes |
 | /resume | Enable simulation entries unless shutdown is latched |
 | /shutdown | Persist emergency stop, block entries and closes, stop polling |
@@ -375,3 +377,31 @@ has been selected or purchased. See [review notes](docs/data.md).
 This is a retrospective screen, never a pass or an order control.
 The generic account replay's scheduled final-minute open is later than
 the reference cutoff. Do not treat it as a compliant evaluation.
+
+## Phase 6 | Isolated rehearsal only
+
+The installed SQLite control row governs the legacy simulator. Its trades
+contain root, side, quantity and ticks. They lack dated identity, historical
+equity marks, protective stops and actual fees. Gross contract-ticks cannot
+establish net USD drawdown. Operational limits count open quantity and UTC
+entries only. The offline ledger uses a session clock, tracks net liquidation
+equity and has its own dollar limits. Never transfer its balance, apparent
+headroom or loss controls to the operational ledger. No database changes,
+automatic resume, new threads, feeds or broker adapters are introduced.
+
+Use /risk while paused. The second section reports the configured offline
+entry budget, cumulative ceiling and illustrative daily limit after buffers.
+These amounts are separate from SQLite. /paper synthetic consumes only the
+existing one-session fixture. Its virtual clock steps through the shared
+replay engine with stop checks, adverse gaps, participation limits, position
+sizing and monetary halts. Each scenario starts fresh. Duplicate, missing or
+misordered clock events invalidate a run. Shutdown preserves the last receipt
+and makes no liquidation claim. The immutable receipts are in memory for
+this exercise only. /resume cannot turn this into a forward feed.
+
+Read [the evidence protocol](docs/evidence.md) and [provider review](docs/sources.md).
+No real-time paper operation is available. Before adding it, require a
+licensed stream, verified exchange clock and flat deadline, persistent
+isolated journal, atomic event identities, restart reconciliation, marked
+equity including costs, protective exits, independent kill latch and tested
+disconnect handling. Never derive new risk capacity from the old database.

@@ -66,6 +66,27 @@ class Position:
 
 def replay(window, cfg, now, *, stress=False, observations=None, verifier=None,
            allowed=frozenset(), carry=None):
+    steps = _steps(window, cfg, now, stress=stress, observations=observations,
+                   verifier=verifier, allowed=allowed, carry=carry)
+    while True:
+        try:
+            next(steps)
+        except StopIteration as done:
+            return done.value
+
+
+@dataclass(frozen=True)
+class Checkpoint:
+    next_open: int
+    realized: int
+    position: Position | None
+    pending: Pending | None
+    closed: int
+
+
+def _steps(window, cfg, now, *, stress=False, observations=None, verifier=None,
+           allowed=frozenset(), carry=None):
+    """Suspend before each bar. No prices from the upcoming minute in checkpoints."""
     validate(window, cfg, now)
     bars = window.bars
     tick = 50 if window.contract.startswith("MNQ") else 500
@@ -92,6 +113,7 @@ def replay(window, cfg, now, *, stress=False, observations=None, verifier=None,
     seen = set()
     halted = False
     for i, bar in enumerate(bars):
+        yield Checkpoint(bar.ts, cash, position, pending, len(trades))
         opening = int(bar.open*4)
         final = i == len(bars)-1
         # Only the previous fully closed bar can inform opening liquidity.
