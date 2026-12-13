@@ -64,6 +64,12 @@ def summary(name, result):
 
 def report(command, args, settings, market):
     cfg = settings.research
+    if command == "paper":
+        from .paper import report as paper_report
+        return paper_report(args, cfg)
+    if command == "criteria":
+        from .criteria import summary as criteria_summary
+        return criteria_summary()
     if command == "readiness":
         from .validation import readiness
         return readiness()

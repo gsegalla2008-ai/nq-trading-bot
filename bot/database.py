@@ -52,9 +52,10 @@ class Store:
                 return f"Simulation: {self.state(db)}. Live orders disabled."
             if command == "risk":
                 contracts, entries = self.usage(db)
-                return (f"Open contracts {contracts}/{limits.contracts}. "
+                return (f"Operational simulator ({self.state(db)}). Open contracts {contracts}/{limits.contracts}. "
                         f"Entries today (UTC) {entries}/{limits.entries}. "
-                        "No monetary drawdown model.")
+                        "Only quantity and entry caps enforced here. Dollar drawdown and daily "
+                        "loss limits are unavailable on this ledger. Live orders disabled.")
             if command == "positions":
                 rows = db.execute("SELECT * FROM trades WHERE exit IS NULL ORDER BY id LIMIT 51").fetchall()
                 lines = [f"#{r['id']} {r['symbol']} {r['side']} x{r['qty']} at tick {r['entry']}"

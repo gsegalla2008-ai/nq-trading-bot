@@ -7,13 +7,13 @@ from .strategy import signals
 from .research import report as research_report
 
 MARKET_COMMANDS = ("data", "market", "price", "indicators", "session")
-RESEARCH_COMMANDS = ("readiness", "stress", "account", "strategy", "quality", "backtest")
+RESEARCH_COMMANDS = ("paper", "criteria", "readiness", "stress", "account", "strategy", "quality", "backtest")
 COMMANDS = RESEARCH_COMMANDS + MARKET_COMMANDS + ("start", "help", "status", "signals", "positions", "performance",
             "risk", "pause", "resume", "shutdown")
 HELP = ("Simulation only. Live orders disabled.\n"
         "/start /help — show commands\n/status — control state\n"
         "/signals — strategy availability\n/positions — open simulations\n"
-        "/performance — closed simulations\n/risk — limits and usage\n"
+        "/performance — closed simulations\n/risk — operational caps vs offline budgets\n"
         "/pause — block entries\n/resume — allow simulated entries\n"
         "/data — provider, coverage and freshness\n"
         "/market /price /indicators /session — read-only CME data\n"
@@ -22,6 +22,7 @@ HELP = ("Simulation only. Live orders disabled.\n"
         "/backtest parquet MNQ events 1 or /backtest parquet NQ sensitivity\n"
         "/account synthetic — multi-session software test only\n"
         "/readiness and /stress synthetic — offline checks only\n"
+        "/paper synthetic — isolated exercise only. /criteria — research gates\n"
         "/shutdown — emergency stop, requires local reset")
 
 
@@ -73,6 +74,14 @@ class Controller:
                     context.application.stop_running()
             else:
                 reply = self.store.report(command, self.settings.limits)
+                if command == "risk":
+                    from .account import Limits
+                    limits, cfg = Limits(), self.settings.research
+                    reply += (f"\nSeparate offline account and synthetic paper test only. "
+                              f"USD {cfg.risk_cents/100:.2f} per entry budget, "
+                              f"{(limits.daily_loss-limits.daily_buffer)/100:.2f} daily halt, "
+                              f"{cfg.ceiling/100:.2f} trailing halt after buffers. "
+                              "No operational protection from these thresholds. Forward paper disabled.")
             if len(reply) > 3900 and reply.startswith("ADJUSTED HISTORICAL RESEARCH ONLY"):
                 chunk = ""
                 for line in reply.splitlines():

@@ -9,12 +9,29 @@ ET = ZoneInfo("America/New_York")
 INITIAL = 2_500_000
 TRAIL = 100_000
 LOCK = 2_510_000
+TARGET = 125_000
+PER_SIDE_CENTS = {"NQ": 175, "MNQ": 50}
+
+
+def profit_flags(daily_net, consistency_pct):
+    """Evaluation only. No inference of selected add-ons or payout eligibility."""
+    if (type(consistency_pct) is not int or consistency_pct not in (40, 50)
+            or not daily_net or any(type(v) is not int for v in daily_net)):
+        raise Blocked("Explicit evaluation consistency option and net cents required.")
+    total = sum(daily_net)
+    flags = []
+    if total < TARGET:
+        flags.append("profit target unmet")
+    if total <= 0 or max(daily_net)*100 > consistency_pct*total:
+        flags.append("consistency unmet or undefined")
+    return tuple(flags)
 
 
 @dataclass(frozen=True)
 class Review:
     flags: tuple[str, ...]
     closing_floor: int
+
     @property
     def blocked(self):
         return True
@@ -26,13 +43,17 @@ def floor(high_close):
     return min(LOCK, high_close-TRAIL)
 
 
-def review(ledger, *, buffer_cents):
+def review(ledger, *, buffer_cents, consistency_pct=None):
     """Post-hoc warnings only. No account alterations or authority to trade."""
     if (ledger.kind != "historical" or not ledger.days or ledger.days[0].opening != INITIAL
             or type(buffer_cents) is not int or not 0 < buffer_cents < TRAIL):
         raise Blocked("Requires reviewed 25K historical ledger and explicit positive buffer.")
     high = INITIAL
     flags = ["Unverified API, execution costs, add-ons, holiday schedule and current terms"]
+    if consistency_pct is None:
+        flags.append("Consistency option unknown")
+    else:
+        flags.extend(profit_flags(tuple(d.closing-d.opening for d in ledger.days), consistency_pct))
     for d in ledger.days:
         threshold = floor(high)
         low = d.opening-d.replay.worst_daily_loss
@@ -42,6 +63,8 @@ def review(ledger, *, buffer_cents):
             flags.append(f"{d.trade_date} inside safety buffer")
         maximum = 20 if d.replay.contract.startswith("MNQ") else 2
         for t in d.replay.trades:
+            if t.entered == t.exited:
+                flags.append(f"{d.trade_date} intraminute duration unknown")
             if t.quantity > maximum:
                 flags.append(f"{d.trade_date} size exceeds reference")
             # A trade closed after the cutoff might have started the night before.

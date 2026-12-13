@@ -97,6 +97,7 @@ class Bootstrap:
     median_net: int
     dd95: int
     dd99: int
+    net05: int
 
 
 def bootstrap(windows, cfg, now, limits=Limits(), *, seed=42, block=5,
@@ -143,13 +144,14 @@ def bootstrap(windows, cfg, now, limits=Limits(), *, seed=42, block=5,
     drawdowns.sort()
     return Bootstrap(baseline.kind, stress, seed, paths, block, n, breaches, daily,
                      nets[(paths-1)//2], drawdowns[(95*paths-1)//100],
-                     drawdowns[(99*paths-1)//100])
+                     drawdowns[(99*paths-1)//100], nets[(5*paths-1)//100])
 
 
 def readiness():
     return ("OFFLINE ONLY | Historical validation blocked pending sufficient licensed "
             "dated sessions and independent holdout. Adjusted and synthetic data excluded. "
-            "Lucid compatibility unverified. No live orders.")
+            "Lucid compatibility unverified. Operational dollar protection unavailable. "
+            "Forward paper disabled. No live orders. See /risk and /criteria.")
 
 
 def stress_report(cfg, now):
