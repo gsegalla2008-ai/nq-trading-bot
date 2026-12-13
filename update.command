@@ -4,7 +4,7 @@ set -euo pipefail
 umask 077
 cd -P "$(dirname "$0")"
 fail() { echo "$1" >&2; exit 1; }
-[[ "$(git rev-parse --show-toplevel)" == "$PWD" ]] || fail 'Use a Git checkout.'
+[[ "$(git rev-parse --show-toplevel)" == "$PWD" ]] || fail 'For ZIP installs run migrate.command from a separate trusted release.'
 [[ "$(git symbolic-ref --short HEAD)" == main ]] || fail 'Switch to main first.'
 [[ -z "$(git status --porcelain --untracked-files=no)" ]] || fail 'Tracked changes present.'
 url=https://github.com/gsegalla2008-ai/nq-trading-bot.git
@@ -22,7 +22,7 @@ for tree in HEAD "$target"; do
   while IFS=$'\t' read -r meta path; do
     [[ "$meta" == "100644 blob "* || "$meta" == "100755 blob "* ]] || fail 'Unsafe file type.'
     case "$path" in
-      .env.example|.gitignore|README.md|requirements.txt|start.command|update.command) ;;
+      .env.example|.gitignore|README.md|requirements.txt|start.command|update.command|migrate.command) ;;
       bot/*.py|tests/*.py|docs/*.md|.github/workflows/*.yml) ;;
       *) fail 'Unexpected tracked path. Review update manually.' ;;
     esac

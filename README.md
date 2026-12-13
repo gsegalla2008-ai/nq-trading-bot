@@ -63,14 +63,37 @@ See [data sources, costs, permissions and setup](docs/data.md). The optional
 read-only CSV/HTTPS poller is off by default. /pause controls simulation entries
 only. /shutdown also stops the poller. No indicator is connected to execution.
 
-For updates after this change lands on main, stop the bot, back up private
-files securely, and run ./update.command from a clean Git clone on main with
-the official HTTPS origin. It checks paths and fast-forwards only. It never
-copies .env.example over .env, installs packages, or starts a process. Run
-./start.command separately. On a first upgrade from Phase 1, use the reviewed
-update.command from this branch in the checkout. ZIP folders and local forks
-are intentionally rejected. Keep the same checkout so relative database paths
-remain unchanged. Existing settings work without new keys.
+### Existing ZIP installation on macOS
+
+1. Stop the bot with Ctrl-C in its Terminal and close any SQLite tools.
+   Leave the existing folder at ~/Downloads/nq-trading-bot-main. Keep it
+   stopped until migration finishes.
+2. Use a separate trusted release folder from this private repository. Do
+   not unzip over the old folder. Run migrate.command in the new folder
+   (or run /usr/bin/python3 -I migrate.command there). No GitHub token,
+   Git checkout, network fetch or administrator permission is required for
+   this step. If macOS blocks execution, verify the release origin first.
+3. After success, open start.command in the original Downloads location.
+   Check /status and /market. The updater does not start the bot.
+
+Repeat with each reviewed ZIP release. This is a ZIP-to-ZIP migration.
+The installer verifies the release file digest pinned in the trusted launcher,
+checks for a running Python process in the installation directory, stages a
+new private folder and verifies the private files before switching. It requires
+the existing .env and simulation.sqlite3. It carries forward root SQLite files
+(.db, .sqlite, .sqlite3 and sidecars), .venv and market-data/. Other custom
+files and code changes stay in the original backup. Keep data exports in
+market-data/ or outside the installation. The existing .env remains unchanged.
+
+The printed nq-private-backup-* directory in Downloads is owner-only and
+contains **credentials**. Keep it private. To roll back, stop the bot, move
+the updated folder aside and move the backup's nq-trading-bot-main back
+to its original location. Restoring an older database also restores its
+pause state and history. Review these before restarting.
+
+For Git clones, use ./update.command on clean main with the official HTTPS
+origin. It checks paths and fast-forwards only. Both update methods leave
+startup and installing dependencies to ./start.command.
 
 ## Development
 

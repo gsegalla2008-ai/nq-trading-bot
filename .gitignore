@@ -231,3 +231,5 @@ __marimo__/
 *.csv
 *.csv.*
 market-data/
+nq-private-backup-*/
+.nq-stage-*/

@@ -79,3 +79,39 @@ success. No new dependency or paid plan is needed.
   It approximates trade VWAP and requires uninterrupted coverage from session
   open and positive total volume. No gap filling. Results can differ from charts
   using settlement bars, other sessions, longer warmups or continuous symbols.
+
+## Zero-cost development recommendation
+
+Checked 13 December 2026. **MarketParquet's free futures sample** is the
+best fit for a repeatable, short, private development exercise with both NQ
+and MNQ, without starting a trial or adding a payment method. Its [NQ / MNQ
+guide](https://marketparquet.com/guides/free-nq-mnq-futures-historical-data)
+offers a static ZIP for April 6–10, 2026 (one-minute through hourly bars).
+The [documented API](https://marketparquet.com/documentation) also exposes
+roughly one year of daily futures history with a free account and a limit of
+60 requests per minute per key. A week is insufficient to evaluate profitability.
+
+**Integration boundary.** A research-only adapter could download the official
+sample once, read Parquet without extracting arbitrary paths, and tag rows as
+historical continuous ratio-adjusted NQ or MNQ. See [NQ](https://marketparquet.com/data/futures/nq)
+and [MNQ](https://marketparquet.com/data/futures/mnq). Those bars are not
+dated contract prints. Do not assign an expiry, round to fit the tick grid,
+or send them to this bot's outright CSV importer, Telegram or simulator.
+Keep daily and minute observations separate. No such download is enabled.
+
+**License check.** The [terms](https://marketparquet.com/terms) permit
+personal research and prohibit scraping around access limits. The
+[license](https://marketparquet.com/license) allows internal backtesting and
+private storage for licensees, forbids raw redistribution, reconstructible
+copies and outside credential sharing, and ties the grant to archive payment.
+The free download and API are documented, but perpetual sample retention and
+unattended recurring backtests under a free license are not unambiguous. Obtain
+confirmation for those uses before automating. Do not post raw data in GitHub
+or Telegram. No independently verified perpetual free API for unadjusted,
+dated CME minute contracts was established. Databento credits are a finite
+alternative for outright history, never a zero-cost guarantee.
+
+Historical files are past observations. Delayed quotes trail the current
+market by a defined lag (CME public quotes at least ten minutes). Real-time
+feeds deliver current observations subject to processing latency and entitlements.
+Neither kind of current quote is included in the historical sample.
