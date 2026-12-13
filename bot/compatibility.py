@@ -89,3 +89,27 @@ def flex_cycle_flags(net_days, request_cents):
     if not 50000 <= request_cents <= 100000 or request_cents*2 > sum(net_days):
         flags.append("outside request limits or above half of profit")
     return tuple(flags)
+
+
+def flex_size(root, phase, prior_profit):
+    """25K reference only. Never infer intraday promotion or offsetting positions."""
+    if root not in ("NQ", "MNQ") or phase not in ("evaluation", "funded"):
+        raise Blocked("Unknown Flex instrument or phase")
+    if type(prior_profit) is not int or (phase == "funded" and prior_profit < 0):
+        raise Blocked("Unverified prior session tier")
+    minis = 2 if phase == "evaluation" or prior_profit >= 100000 else 1
+    return minis*(10 if root == "MNQ" else 1)
+
+
+def flatten_by(day, close_utc, buffer_minutes=15):
+    """Internal simulated cutoff. Requires independently reviewed exchange close."""
+    from datetime import date
+    if (type(day) is not date or day.weekday() > 4 or type(close_utc) is not int
+            or not 0 < close_utc < 4102444800 or close_utc % 60
+            or type(buffer_minutes) is not int or not 1 <= buffer_minutes <= 120):
+        raise Blocked("Invalid session or buffer")
+    close = datetime.fromtimestamp(close_utc, ET)
+    if close.date() != day or close.hour < 9 or close.hour > 17:
+        raise Blocked("Review exchange calendar")
+    cutoff = close.replace(hour=16, minute=45)
+    return min(close_utc, int(cutoff.timestamp()))-60*buffer_minutes

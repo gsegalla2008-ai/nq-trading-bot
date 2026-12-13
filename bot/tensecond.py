@@ -55,7 +55,7 @@ def order(rows, side, distance):
     raise Blocked("Inconsistent touches")
 
 
-def audit():
+def audit(*, inspect_day=None):
     import pyarrow as pa
     import pyarrow.parquet as pq
     path = Path.home() / "Downloads" / NAME
@@ -83,6 +83,8 @@ def audit():
         stats["flags"] += bad
         if day < 26 and not bad:
             stats["regular"] += 1
+            if inspect_day is not None:
+                inspect_day(day, bars, rows[cursor:cursor+count*6])
             for i, s in enumerate(walk(bars, cfg)):
                 j = i+1+cfg.latency_bars
                 if not s or not s.direction or j >= count-1:

@@ -11,7 +11,7 @@ import sys
 import tempfile
 
 # SHA-256 of sorted release paths and file digests, excluding this trusted launcher.
-RELEASE = "15500cf5aea0e72ecccbc5abab21b596327d2150f2d0b6ac63e1f6ef132b1d13"
+RELEASE = "9fca2921c0de172f2c31edd93a932146dc924e1bda63c09846dad4b35b68dc2b"
 ROOT_FILES = (".env.example", ".gitignore", "README.md", "AGENTS.md", "RISK_POLICY.md", "requirements.txt",
               "start.command", "update.command", "setup.command", "diagnose.command")
 FOLDERS = {"bot": ".py", "tests": ".py", "docs": ".md", ".github/workflows": ".yml"}
@@ -74,6 +74,20 @@ def private_snapshot(target):
     return result
 
 
+def dataset_snapshot(target):
+    root = target / "market-data"
+    if not os.path.lexists(root):
+        return {}
+    require(root.is_dir() and not root.is_symlink(), "Unsafe data directory.")
+    result = {}
+    for item in root.rglob("*"):
+        require(not item.is_symlink(), "Linked market data needs manual review.")
+        if not item.is_dir():
+            regular(item)
+            result[item.relative_to(root)] = checksum(item)
+    return result
+
+
 def install(source, target):
     require(target.is_dir() and target.resolve() == target and target.stat().st_uid == os.getuid(),
             "Expected your original Downloads/nq-trading-bot-main directory.")
@@ -82,6 +96,7 @@ def install(source, target):
     require(fingerprint(source) == RELEASE, "Release verification failed. Get a fresh trusted copy.")
     stopped(target)
     state = private_snapshot(target)
+    market = dataset_snapshot(target)
     with tempfile.TemporaryDirectory(prefix=".nq-stage-", dir=target.parent) as tmp:
         stage = Path(tmp) / "new"
         stage.mkdir(mode=0o700)
@@ -103,6 +118,8 @@ def install(source, target):
         require(private_snapshot(stage) == state, "Private file verification failed.")
         stopped(target)
         require(private_snapshot(target) == state, "State changed. Stop the bot before updating.")
+        require(dataset_snapshot(stage) == market == dataset_snapshot(target),
+                "Market data changed. Original retained.")
         # Keep the original OUTSIDE temporary cleanup, even if rollback fails.
         backup = Path(tempfile.mkdtemp(prefix="nq-private-backup-", dir=target.parent)) / target.name
         print("Original installation backup:", backup, flush=True)

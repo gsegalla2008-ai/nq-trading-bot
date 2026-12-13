@@ -64,10 +64,21 @@ def summary(name, result):
 
 def report(command, args, settings, market):
     cfg = settings.research
+    if command == "lab":
+        if args or len(settings.users) != 1:
+            return "Private adjusted research requires one user and no arguments."
+        from .lab import report as lab_report
+        return lab_report()
+    if command == "defense":
+        if args:
+            return "Synthetic only. No account activation."
+        from .series import summary as defense_summary
+        return defense_summary()
     if command == "lucid":
         return ("OFFLINE REFERENCE ONLY | Flex 25K evaluation: USD 1250 target, "
                 "1000 EOD trail, 40% standard consistency. Funded rules differ. "
-                "16:45 Eastern cutoff conflicts with generic exit. API, licensing and "
+                "16:45 Eastern cutoff conflicts with generic exit. Direct Tradovate API excludes prop and "
+                "evaluation accounts. API add-on excludes real-time data. Other routes, licensing and "
                 "operational dollar protection unresolved. BLOCKED.")
     if command == "quality" and args == ("mnq10",):
         if len(settings.users) != 1:

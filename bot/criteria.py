@@ -45,6 +45,9 @@ def bootstrap_failures(results, ceiling):
     required = {(stress, block) for stress in (False, True) for block in (2, 5, 10)}
     if (len(results) != len(required)
             or any(type(r) is not Bootstrap or r.kind != "historical" or type(r.stress) is not bool
+                   or any(type(x) is not int for x in (r.seed, r.paths, r.block, r.horizon,
+                       r.account_halts, r.daily_halt_paths, r.median_net, r.dd95, r.dd99, r.net05))
+                   or not 0 <= r.dd95 <= r.dd99 or r.net05 > r.median_net
                    or r.seed != 42 or r.paths < MIN_PATHS or r.horizon < MIN_HOLDOUT for r in results)
             or len({(r.horizon, r.paths) for r in results}) != 1
             or {(r.stress, r.block) for r in results} != required):
