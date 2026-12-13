@@ -79,14 +79,10 @@ class Ledger:
     scheduled: int
 
 
-def run(windows, cfg, now, limits=Limits(), *, stress=False):
-    """One validated, flat-at-close session per consecutive exchange weekday."""
+def check_series(windows, cfg, now):
     if (type(windows) is not tuple or not 2 <= len(windows) <= 1500
-            or any(type(w) is not Window for w in windows)
-            or type(limits) is not Limits or type(stress) is not bool):
+            or any(type(w) is not Window for w in windows)):
         raise Blocked("Provide 2–1500 dated session windows and valid settings.")
-    if cfg.ceiling >= limits.starting:
-        raise Blocked("Account capital must exceed the drawdown ceiling.")
     dates = []
     first = windows[0]
     for w in windows:
@@ -99,7 +95,14 @@ def run(windows, cfg, now, limits=Limits(), *, stress=False):
         if dates and date != dates[-1]+timedelta(days=3 if dates[-1].weekday() == 4 else 1):
             raise Blocked("Missing, repeated or out-of-order session. Review calendar.")
         dates.append(date)
+    return dates
 
+
+def run(windows, cfg, now, limits=Limits(), *, stress=False):
+    """One validated, flat-at-close session per consecutive exchange weekday."""
+    if type(limits) is not Limits or type(stress) is not bool or cfg.ceiling >= limits.starting:
+        raise Blocked("Check account capital, drawdown and scenario settings.")
+    dates = check_series(windows, cfg, now)
     carry = Carry(limits.starting, limits.starting, limits.daily_loss-limits.daily_buffer)
     ledger = []
     for date, w in zip(dates, windows, strict=True):
@@ -110,7 +113,7 @@ def run(windows, cfg, now, limits=Limits(), *, stress=False):
         if result.account_halt:
             break
         carry = Carry(closing, high, carry.daily_ceiling)
-    return Ledger(first.kind, stress, tuple(ledger), metrics(ledger), len(windows))
+    return Ledger(windows[0].kind, stress, tuple(ledger), metrics(ledger), len(windows))
 
 
 def fixtures():

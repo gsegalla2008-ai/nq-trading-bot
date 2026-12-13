@@ -313,3 +313,65 @@ over absolute losses. Expectancy is mean net cents per trade. Realized
 risk-to-reward is average absolute loss divided by average win. Undefined
 ratios return None. Net divided by maximum drawdown is descriptive only.
 Walk-forward validation, out-of-sample results and Monte Carlo remain future work.
+
+## Offline validation and readiness
+
+* `/readiness` lists unresolved evidence requirements. It cannot authorize orders.
+* `/stress synthetic` runs normal, stress, thin volume, doubled commissions
+  and additional slippage scenarios on the existing software fixture.
+  The last three retain stress latency and participation controls.
+* `.venv/bin/python -B -m tests.test_validation` exercises chronological
+  splits and two 10,000-path software checks with deliberately repeated
+  synthetic fixtures and artificial gap tests. Never use these outputs for
+  financial inference. There is no trained or optimized model.
+* `.venv/bin/python -B -m bot.sample_audit` checks the optional pinned
+  November pack in Downloads. See [sample rights](docs/data.md).
+  The command does not download data, run vendor code or write any files.
+
+### Chronological protocol
+
+For licensed complete outright windows accepted by bot.account, use
+`bot.validation.evaluate(windows, cfg, now, plan, limits)` locally. Set
+`Plan(train, forward, holdout, embargo)` in sessions before evaluating.
+It requires at least two full forward folds, an embargo of at least one
+session before each forward block and a separate gap before the holdout.
+Each window starts with a fresh research account and runs a fixed rule set.
+Training periods are baselines only. No fitting occurs. Forward periods
+do not overlap. Never concatenate their independent balance curves.
+
+Record the source review, commit, predeclared criteria, plan, returned
+input/settings digest and all trial outcomes privately, including failures.
+The first call hashes the holdout without scoring it. Only after freezing
+the research decision call evaluate with the original digest as `frozen=`.
+The second call evaluates the holdout alone. The hash detects changed
+inputs and settings. It cannot enforce single use, prove preregistration
+or authenticate the source. Never optimize after viewing holdout results
+and then describe that period as untouched.
+
+### Resampling assumptions
+
+`bot.validation.bootstrap(windows, cfg, now, limits, seed=42, block=5,
+paths=10000, stress=True)` samples contiguous blocks of whole flat-to-flat
+sessions with replacement. It replays account sizing and halts along each
+new path, retaining intraday order, costs and stop mechanics. An invalid
+replay aborts the experiment. No paths are dropped to improve results.
+Outputs include the lower median net cents, nearest-rank 95th and 99th
+percentile drawdowns, counts of paths hitting daily or cumulative halts,
+seed, horizon and scenario. These are sample-dependent diagnostics.
+
+Minimum historical screening gates are 30 sessions, five block lengths,
+100 completed trades and 10,000 paths. These are engineering floors, never
+a statistical sufficiency claim. The single-contract calendar restrictions
+still apply. Test multiple block lengths and market regimes independently.
+No regime generation, liquidity calibration, risk-of-ruin guarantee or
+live readiness is implied. Synthetic checks bypass history-size floors
+only and retain explicit synthetic labels.
+
+### Lucid compatibility is blocked
+
+The optional bot.compatibility.review function flags possible issues for
+one **illustrative reference only**, LucidFlex $25K evaluation. No product
+has been selected or purchased. See [review notes](docs/data.md).
+This is a retrospective screen, never a pass or an order control.
+The generic account replay's scheduled final-minute open is later than
+the reference cutoff. Do not treat it as a compliant evaluation.

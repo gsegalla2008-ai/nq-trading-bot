@@ -237,3 +237,34 @@ verification.
   changes past prices by roll differences. [Policy §3](https://www.tradingview.com/policies/)
   restricts supplied data to display use. Keep charts for manual inspection
   only. No scraping, exports into this engine, webhook automation or routing.
+
+## Fixed November sample and evaluation reference | December 13, 2026
+
+The [vendor sample page](https://historicalfuturesdata.com/en/samples)
+expressly permits private/internal evaluation, research and backtesting
+of the fixed ES/NQ pack. No redistribution of raw or cleaned files,
+commercial use, resale or account sharing. This clarification applies
+only to that pack. Do not extrapolate it to monthly account downloads.
+Keep es-nq-tick-sample-2026-11-09.zip private in Downloads. The audit
+checks the published ZIP checksum before reading the NQ members in memory.
+No extraction, vendor script execution or transfer to Telegram. Tick
+timestamps are UTC feed receipts. Equal timestamps can represent
+different records. Executed volume fields cannot establish resting depth.
+The 24-hour UTC slice spans two incomplete Chicago sessions. Even perfect
+OHLCV reconciliation does not qualify it for continuous account testing.
+
+[LucidFlex evaluation](https://support.lucidtrading.com/en/articles/12945790-lucidflex-evaluation-account)
+lists a $1,250 target, 2 minis or 20 micros for the $25K size, optional
+daily loss limit and 40% consistency with a 50% option. Options are unknown.
+[End-of-day drawdown](https://support.lucidtrading.com/en/articles/12945815-lucidflex-drawdown)
+uses highest closing balance minus $1,000 capped at $25,100. Reaching the
+floor breaches it. Compare each day's lowest modeled liquidation equity
+against the previous close's trailing floor plus a required positive buffer.
+[Trading hours](https://support.lucidtrading.com/en/articles/11404729-allowed-trading-times)
+specify 4:45 PM EST. Flag exits at or after 16:45 New York local time
+pending exact DST and holiday verification. Automatic closure alone does
+not imply account failure. The [automation policy](https://support.lucidtrading.com/en/articles/11404728-other-trading-activities)
+does not establish Python API access, the suitability of these execution
+assumptions or compliance with other restrictions. No automated pass
+decision, funded account rules, payout behavior or broker connection.
+Reverify plan, terms, options, costs, rules and API before further use.
