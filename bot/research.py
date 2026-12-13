@@ -7,26 +7,10 @@ from pathlib import Path
 import time
 
 from .backtest import replay
-from .providers import Bar, MAX_BYTES, Snapshot, parse
-from .quality import Blocked, Window, validate
+from .providers import MAX_BYTES, Snapshot, parse
+from .quality import Blocked, Window, validate, synthetic_fixture
 from .sessions import stamp
 from .strategy import analyze
-
-
-def synthetic_fixture():
-    """Deterministic software exercise, never supplied to any market feed."""
-    start = int(datetime.fromisoformat("2025-01-05T23:00:00+00:00").timestamp())
-    prices = [1000 + (i % 3)*0.25 for i in range(24)]
-    prices += [1001 + i*0.25 for i in range(10)]
-    prices += [999 - i*0.25 for i in range(10)]
-    prices += [1000 + (i % 2)*0.25 for i in range(16)]
-    bars = []
-    previous = prices[0]
-    for i, close in enumerate(prices):
-        bars.append(Bar(start+60*i, previous, max(previous, close)+0.25,
-                        min(previous, close)-0.25, close, 1000))
-        previous = close
-    return Window("synthetic", "MNQH25", tuple(bars), start+60*len(bars))
 
 
 @dataclass(frozen=True)
@@ -65,8 +49,13 @@ class Review:
 
 def summary(name, result):
     costs = sum(t.costs_cents for t in result.trades)
+    if result.kind == "synthetic":
+        return (f"SYNTHETIC TEST | {name}: {len(result.trades)} test trades, "
+                f"{result.rejected} rejected, {result.partial} partial. "
+                f"Test cents: net {result.net}, costs {costs}, max drawdown {result.max_drawdown}."
+                + (" TEST HALT." if result.halted else ""))
     ratio = f"{result.net/result.max_drawdown:.2f}" if result.max_drawdown else "undefined"
-    return (f"{name}: {len(result.trades)} trades, {result.rejected} rejected, "
+    return (f"HISTORICAL SIMULATION | {name}: {len(result.trades)} trades, {result.rejected} rejected, "
             f"{result.partial} partial. Net ${result.net/100:.2f} after ${costs/100:.2f} costs. "
             f"Max drawdown ${result.max_drawdown/100:.2f}. Net/DD {ratio}. Longest loss streak {result.loss_streak}."
             + (" RISK HALT." if result.halted else ""))
@@ -92,11 +81,13 @@ def report(command, args, settings, market):
         fingerprint = hashlib.sha256(repr((cfg, window)).encode()).hexdigest()[:12]
         title = (f"{label} | {window.contract} | {len(window.bars)} × 1m | "
                  f"cutoff {stamp(window.end)} | run {fingerprint}")
+        if window.kind == "synthetic":
+            title = f"SYNTHETIC TEST | invented inputs | {len(window.bars)} test bars | run {fingerprint}"
         if command == "quality":
             a = analyze(window.bars, cfg)
             if a.rsi is None or not a.atr:
                 raise Blocked("Undefined RSI or zero ATR.")
-            return (f"{title}\nContiguous from session open. EMA {cfg.fast}/{cfg.slow}: "
+            return (f"{title}\n{label} | Contiguous from session open. EMA {cfg.fast}/{cfg.slow}: "
                     f"{a.fast:.2f}/{a.slow:.2f}, RSI {a.rsi:.2f}, ATR {a.atr:.2f}, "
                     f"approx. VWAP {a.vwap:.2f}. Prior support/resistance "
                     f"{a.support:.2f}/{a.resistance:.2f}. No trading advice.")

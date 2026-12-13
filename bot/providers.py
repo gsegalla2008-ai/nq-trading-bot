@@ -58,6 +58,16 @@ def parse(data, contract, start, end, *, strict=False):
             raise ValueError("Malformed row or contract mismatch")
         if "rtype" in row and row["rtype"] != "33":
             raise ValueError("Expected OHLCV-1m")
+        if strict:
+            if not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}[T ][0-9]{2}:[0-9]{2}"
+                                r"(?::00(?:[.]0+)?)?(?:Z|[+-][0-9]{2}:[0-9]{2})", row["ts_event"]):
+                raise ValueError("Invalid minute precision")
+            for key, value in row.items():
+                if key.lower() in ("kind", "data_kind", "source_kind", "market_kind"):
+                    if value.lower() != "historical":
+                        raise ValueError("Incompatible data provenance")
+                if key.lower() in ("synthetic", "is_synthetic") and value.lower() not in ("0", "false"):
+                    raise ValueError("Synthetic input")
         date = datetime.fromisoformat(row["ts_event"])
         if date.tzinfo is None or date.second or date.microsecond:
             raise ValueError("Expected timezone-aware minute")

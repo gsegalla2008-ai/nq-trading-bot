@@ -21,6 +21,22 @@ class Window:
     reviewed: bool = False
 
 
+def synthetic_fixture():
+    """Deterministic software exercise, never supplied to any market feed."""
+    start = int(datetime.fromisoformat("2025-01-05T23:00:00+00:00").timestamp())
+    prices = [1000 + (i % 3)*0.25 for i in range(24)]
+    prices += [1001 + i*0.25 for i in range(10)]
+    prices += [999 - i*0.25 for i in range(10)]
+    prices += [1000 + (i % 2)*0.25 for i in range(16)]
+    bars = []
+    previous = prices[0]
+    for i, close in enumerate(prices):
+        bars.append(Bar(start+60*i, previous, max(previous, close)+0.25,
+                        min(previous, close)-0.25, close, 1000))
+        previous = close
+    return Window("synthetic", "MNQH25", tuple(bars), start+60*len(bars))
+
+
 def validate(window, cfg, now):
     if window.kind not in ("historical", "synthetic"):
         raise Blocked("Delayed, live or unknown inputs cannot drive research.")
@@ -65,3 +81,10 @@ def validate(window, cfg, now):
         previous = b.close
     if all(b.close == bars[0].close for b in bars):
         raise Blocked("Flat series, RSI undefined.")
+
+    if window.kind == "historical":
+        synthetic = synthetic_fixture().bars
+        if len(bars) == len(synthetic) and all(
+                (b.open, b.high, b.low, b.close) == (s.open, s.high, s.low, s.close)
+                for b, s in zip(bars, synthetic)):
+            raise Blocked("Built-in synthetic test pattern cannot be historical data.")

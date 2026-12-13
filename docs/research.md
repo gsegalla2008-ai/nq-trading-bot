@@ -12,7 +12,10 @@ and /backtest synthetic. The last two select a fixed 60-minute MNQ test pattern
 explicitly. It was designed to exercise breakouts, costs and stops. Its values
 are invented test inputs with no connection to actual prices on the fixture
 date. No synthetic observations are inserted into a market feed or database.
-Without the word synthetic there is no fallback. Unconfigured commands explain
+Results and trades carry their input type. Each synthetic numerical report
+line is marked SYNTHETIC TEST. Money appears in test cents without a currency
+symbol, market date or real performance ratio. Without the word synthetic
+there is no fallback. Unconfigured commands explain
 why they are blocked. /signals remains disabled.
 
 ## What qualifies for historical replay
@@ -46,6 +49,9 @@ inputs remain display-only regardless of age. Wrong identity or quarter blocks
 the entire run. The guard accepts only one to three calendar months before
 the expiry month. It deliberately omits the entire expiry month and never
 stitches rolls. Start a newly reviewed independent run for the next contract.
+Strict import rejects conflicting provenance markers and the complete built-in
+fixture price sequence even if relabeled. That cannot authenticate arbitrary
+third-party data. The operator must still review provenance.
 No positions, P&L, indicator state or observations carry across runs.
 
 ## Rules and assumptions
@@ -71,10 +77,15 @@ actual commissions or any funded account's rules.
   are USD 5 for [NQ](https://www.cmegroup.com/markets/equities/nasdaq/e-mini-nasdaq-100/specs)
   and USD 0.50 for [MNQ](https://www.cmegroup.com/markets/equities/nasdaq/micro-e-mini-nasdaq-100/specs).
 - PARTICIPATION_BPS caps fills at a fraction of the **previous** closed bar's
-  volume. Unfilled entry quantities are canceled, zero capacity rejects the
+  volume. A same-bar stop shares that capacity with its entry. After the bar
+  closes, modeled quantity exceeding actual volume invalidates the experiment.
+  Current volume never selects entry size. Unfilled entry quantities are canceled,
+  zero capacity rejects the
   order, and inadequate exit capacity invalidates the run. Stress doubles
   spread and slippage, adds one full minute of latency, halves capacity and
-  uses the adverse bar extreme for stop exits. Stress can skip trades and
+  uses the adverse bar extreme to bound losses on intrabar stop triggers.
+  Opening gaps use the opening reference plus adverse costs in both cases.
+  An opening gap or scheduled exit ignores later prices in the same bar. Stress can skip trades and
   therefore need not yield lower aggregate P&L. Neither case models a real
   queue, tick sequence or guaranteed exit.
 - Every simulated entry has an immediate stop at the larger of MIN_STOP_TICKS
@@ -86,9 +97,11 @@ actual commissions or any funded account's rules.
   cannot exceed the existing account caps. Conservative defaults can reject
   every NQ entry. Do not loosen limits to manufacture results.
 - DRAWDOWN_CENTS minus BUFFER_CENTS sets a research-only trailing ceiling.
-  Equity starts at zero net P&L. Track highs at closes and realized exits,
-  and drawdown against adverse open-position marks including liquidation
-  costs. A breach halts further entries and records the modeled exit loss
+  Equity starts at zero net P&L. Measure drawdown in integer cents against
+  the high-water mark including liquidation costs. For ambiguous intrabar paths
+  assume the favorable extreme occurred before the adverse move. This is a
+  conservative drawdown bound, not a reconstruction of actual trades.
+  A position closed at the open cannot benefit from later extrema. A breach halts further entries and records the modeled exit loss
   without clipping it. Gaps can exceed the ceiling. This is not a continuous
   tick-level high-water mark. MAX_MOVE_BPS limits the span including the
   previous close relative to that close. MAX_VOLUME caps each minute.

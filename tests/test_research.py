@@ -183,6 +183,10 @@ class Research(unittest.TestCase):
                 return replace(self.s, review=Review(hashlib.sha256(path.read_bytes()).hexdigest(),
                                                      iso(self.w.end), True))
             s = reviewed(rows)
+            self.assertIn("blocked", report("backtest", (), s, market))
+            # Independently exercise CSV ingestion with a distinct test-only sequence.
+            rows[1] = rows[1].replace(",1000.25,", ",1000.5,")
+            s = reviewed(rows)
             self.assertIn("blocked", report("backtest", (), self.s, market))
             self.assertIn("HISTORICAL |", report("backtest", (), s, market))
             for kind in ("delayed", "real-time"):
@@ -236,3 +240,78 @@ class Research(unittest.TestCase):
         self.assertLess(self.run_window(cfg=replace(self.c, spread_ticks=4)).net, result.net)
         self.assertLess(self.run_window(cfg=replace(self.c, slippage_ticks=3)).net, result.net)
         self.assertFalse(self.run_window(replace(self.w, contract="NQH25")).trades)
+
+    def test_synthetic_labels_survive_copying(self):
+        for command in ("quality", "backtest"):
+            reply = report(command, ("synthetic",), self.s, None)
+            self.assertNotIn("$", reply)
+            self.assertNotIn("UTC", reply)
+            for line in reply.splitlines():
+                if any(c.isdigit() for c in line):
+                    self.assertTrue(line.startswith("SYNTHETIC TEST"), line)
+        result = self.run_window()
+        self.assertEqual(result.kind, "synthetic")
+        self.assertEqual(result.trades[0].kind, "synthetic")
+        self.assertEqual(result.trades[0].contract, self.w.contract)
+        with self.assertRaisesRegex(Blocked, "synthetic"):
+            self.run_window(replace(self.w, kind="historical", reviewed=True))
+
+    def test_strict_csv_precision_and_provenance(self):
+        from bot.providers import parse
+        for ts, kind in (("2025-01-05T23:00:00.000000001Z", "historical"),
+                         ("2025-01-05T23:00:00Z", "synthetic"),
+                         ("2025-01-05T23:00:00Z", "delayed")):
+            data = ("ts_event,symbol,open,high,low,close,volume,kind\n"
+                    f"{ts},MNQH25,1,1,1,1,20,{kind}\n")
+            with self.assertRaises(ValueError):
+                parse(data.encode(), "MNQH25", 0, self.w.end, strict=True)
+
+    def test_entry_stop_share_volume(self):
+        # One entry and its immediate stop need two units of capacity.
+        w = self.change(26, low=999)
+        with self.assertRaisesRegex(Blocked, "Exit liquidity"):
+            self.run_window(w, replace(self.c, participation_bps=10))
+        t = self.run_window(w, replace(self.c, participation_bps=20)).trades[0]
+        self.assertEqual(t.entered, t.exited)
+        self.assertEqual(t.exit_ticks, t.stop_ticks)
+        self.assertEqual(t.net_cents, -1000)
+        with self.assertRaisesRegex(Blocked, "actual minute volume"):
+            self.run_window(self.change(26, volume=1), replace(self.c, contracts=2))
+
+    def test_peak_to_adverse_money_and_halt(self):
+        cfg = replace(self.c, risk_cents=1450, drawdown_cents=2000, buffer_cents=500)
+        w = self.change(26, high=1009, low=1001)
+        result = self.run_window(w, cfg)
+        # 32 MNQ ticks at 50 cents, costs included on both marks.
+        self.assertEqual(result.max_drawdown, 1600)
+        self.assertEqual(result.net, -750)
+        self.assertTrue(result.halted)
+        self.assertEqual(result.trades[0].reason, "drawdown halt")
+
+    def test_long_and_short_gaps_and_final_open(self):
+        w = self.change(34, open=994, low=994, high=999)
+        short = replace(w, bars=tuple(replace(x, open=2000-x.open, close=2000-x.close,
+                             low=2000-x.high, high=2000-x.low) for x in w.bars))
+        for window in (w, short):
+            for stress in (False, True):
+                trade = self.run_window(window, stress=stress).trades[0]
+                self.assertEqual(trade.reason, "gap stop")
+                self.assertLess((trade.exit_ticks-trade.stop_ticks)*trade.side, 0)
+                self.assertEqual(trade.exit_ticks, window.bars[34].open*4)
+                self.assertEqual(trade.net_cents, -2300 if stress else -2150)
+            last = replace(window, bars=window.bars[:35], end=window.bars[35].ts)
+            self.assertEqual(self.run_window(last).trades[0].reason, "gap stop")
+        changed = self.change(34, open=994, low=994, high=1001)
+        self.assertEqual(self.run_window(w, stress=True), self.run_window(changed, stress=True))
+
+    def test_exit_liquidity_at_final_open(self):
+        w = self.change(30, volume=1)
+        w = replace(w, bars=w.bars[:32], end=w.bars[32].ts)
+        with self.assertRaisesRegex(Blocked, "Exit liquidity"):
+            self.run_window(w)
+
+    def test_no_future_bar_used_at_scheduled_exit(self):
+        w = self.change(31, high=1008, low=999)
+        def until(window):
+            return self.run_window(replace(window, bars=window.bars[:32], end=window.bars[32].ts))
+        self.assertEqual(until(self.w), until(w))

@@ -2,7 +2,7 @@
 
 Read the [mandatory risk policy](RISK_POLICY.md) and [contributor instructions](AGENTS.md). Targets for future development are distinct from current capabilities.
 
-Simulation-only NQ/MNQ infrastructure. Starts paused on first use. There is no live
+Simulation-only NQ/MNQ infrastructure. Starts paused on every launch unless emergency shutdown is latched. There is no live
 order API, broker, Lucid Trading connection, bundled price feed or live strategy. Resuming
 allows the Python simulator to accept inputs. It does not generate trades.
 No paid data or cloud service is required. Telegram polling needs internet
@@ -52,7 +52,8 @@ paste it in chat. Exported variables override .env. Restart after changes.
 Run ./start.command again, then send /status privately to the bot.
 Use one process per token and database. Pending Telegram messages are dropped
 on startup, so repeat any commands sent while offline. Ctrl-C stops polling
-without changing the persisted state. Logs go to the terminal.
+without changing the persisted state. At startup, any running state resets to paused.
+Read-only research does not require /resume. Logs go to the terminal.
 
 ## Controls
 

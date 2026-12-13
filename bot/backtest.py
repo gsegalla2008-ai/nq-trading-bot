@@ -8,6 +8,8 @@ from .strategy import analyze, corroborates
 
 @dataclass(frozen=True)
 class Trade:
+    kind: str
+    contract: str
     decision_close: int
     entered: int
     exited: int
@@ -23,6 +25,8 @@ class Trade:
 
 @dataclass(frozen=True)
 class Result:
+    kind: str
+    contract: str
     trades: tuple[Trade, ...]
     net: int
     max_drawdown: int
@@ -82,6 +86,7 @@ def replay(window, cfg, now, *, stress=False, observations=None, verifier=None,
         # Only the previous fully closed bar can inform opening liquidity.
         capacity = (bars[i-1].volume * cfg.participation_bps // (20000 if stress else 10000)
                     if i else 0)
+        used = 0
         if pending and pending.due == i:
             qty = min(cfg.contracts, capacity)
             # Stress entry budget even in the base run. Reserve an extra stop distance for gaps.
@@ -90,6 +95,7 @@ def replay(window, cfg, now, *, stress=False, observations=None, verifier=None,
                     or opening <= pending.distance):
                 rejected += 1
             else:
+                used = qty
                 partial += int(qty < cfg.contracts)
                 stop = opening - pending.side * pending.distance
                 position = Position(pending, bar.ts, opening, stop, qty)
@@ -98,22 +104,25 @@ def replay(window, cfg, now, *, stress=False, observations=None, verifier=None,
         if position:
             p = position
             side = p.order.side
-            adverse = int((bar.low if side == 1 else bar.high)*4)
-            stopped = side * (adverse-p.stop) <= 0
-            # Final liquidation is scheduled at the last open, before that bar's range.
-            if final:
-                mark = opening
-                reason = "scheduled exit"
-            elif stopped:
-                gap = side * (opening-p.stop) <= 0
-                mark = adverse if stress else (opening if gap else p.stop)
-                reason = "gap stop" if gap else "stop"
-            else:
-                mark = adverse
-                reason = ""
-
             def liquidation(price):
                 return cash + (side*(price-p.entry)*tick - cost)*p.qty
+
+            # Events at the open precede any range information. A gap through
+            # protection cannot be filled back at the more favorable trigger.
+            gap = side * (opening-p.stop) <= 0
+            open_halt = peak-liquidation(opening) >= cfg.ceiling
+            if gap or open_halt or final:
+                mark = opening
+                reason = "gap stop" if gap else ("drawdown halt" if open_halt else "scheduled exit")
+            else:
+                adverse = int((bar.low if side == 1 else bar.high)*4)
+                favorable = int((bar.high if side == 1 else bar.low)*4)
+                # With unknown high/low ordering, bound risk by assuming the
+                # favorable excursion came first. Never use it to enter or size.
+                peak = max(peak, liquidation(favorable))
+                stopped = side * (adverse-p.stop) <= 0
+                mark = p.stop if stopped and not stress else adverse
+                reason = "stop" if stopped else ""
 
             worst_equity = liquidation(mark)
             max_dd = max(max_dd, peak-worst_equity)
@@ -121,15 +130,21 @@ def replay(window, cfg, now, *, stress=False, observations=None, verifier=None,
                 halted = True
                 reason = reason or "drawdown halt"
             if reason:
-                if capacity < p.qty:
+                if capacity - used < p.qty:
                     raise Blocked("Exit liquidity insufficient. Result invalid, no assumed fill.")
-                trades.append(Trade(p.order.decision_close, p.entered, bar.ts, side, p.qty,
-                                    p.entry, p.stop, mark, cost*p.qty, worst_equity-cash, reason))
+                used += p.qty
+                trades.append(Trade(window.kind, window.contract, p.order.decision_close,
+                                    p.entered, bar.ts, side, p.qty, p.entry, p.stop, mark,
+                                    cost*p.qty, worst_equity-cash, reason))
                 cash = worst_equity
                 peak = max(peak, cash)
                 position = None
             else:
                 peak = max(peak, liquidation(int(bar.close*4)))
+        # Completed volume may invalidate impossible fills after the fact.
+        # It must never choose a better fill or change an entry quantity.
+        if used > bar.volume:
+            raise Blocked("Modeled fills exceed actual minute volume. Result invalid.")
         if halted or (not position and len(trades) >= cfg.max_entries):
             break
         due = i + 1 + latency
@@ -146,4 +161,4 @@ def replay(window, cfg, now, *, stress=False, observations=None, verifier=None,
         pending = Pending(due, at, decision.direction, distance)
     if position or pending:
         raise Blocked("Unresolved simulated exposure.")
-    return Result(tuple(trades), cash, max_dd, rejected, partial, halted)
+    return Result(window.kind, window.contract, tuple(trades), cash, max_dd, rejected, partial, halted)
