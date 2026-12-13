@@ -105,3 +105,12 @@ See [official tiers](https://support.lucidtrading.com/en/articles/12945808-lucid
 and [times](https://support.lucidtrading.com/en/articles/11404729-allowed-trading-times).
 The buffer is an internal assumption. Confirm DST interpretation, holiday
 schedule, pricing and API rights separately. No permission inferred.
+
+## Platform blocker
+[Tradovate API Access](https://support.tradovate.com/s/article/Tradovate-API-Access?language=en_US)
+updated 10 December 2026 explicitly excludes prop and evaluation accounts
+from direct API access. Even eligible brokerage accounts need $1,000,
+a directly registered username and the subscription. Real-time data is
+separate. This supersedes any earlier suggestion that merely buying the
+add-on would suffice. [Lucid's conditional automation permission](https://support.lucidtrading.com/en/articles/11404728-other-trading-activities)
+does not override platform restrictions. Other routes remain unverified.

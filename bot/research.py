@@ -77,7 +77,8 @@ def report(command, args, settings, market):
     if command == "lucid":
         return ("OFFLINE REFERENCE ONLY | Flex 25K evaluation: USD 1250 target, "
                 "1000 EOD trail, 40% standard consistency. Funded rules differ. "
-                "16:45 Eastern cutoff conflicts with generic exit. API, licensing and "
+                "16:45 Eastern cutoff conflicts with generic exit. Direct Tradovate API excludes prop and "
+                "evaluation accounts. API add-on excludes real-time data. Other routes, licensing and "
                 "operational dollar protection unresolved. BLOCKED.")
     if command == "quality" and args == ("mnq10",):
         if len(settings.users) != 1:

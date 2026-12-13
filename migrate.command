@@ -11,7 +11,7 @@ import sys
 import tempfile
 
 # SHA-256 of sorted release paths and file digests, excluding this trusted launcher.
-RELEASE = "b92ec5dccca762ffa729f28d2c10641f5fa08044154147f3d361613a30a1bdc7"
+RELEASE = "9fca2921c0de172f2c31edd93a932146dc924e1bda63c09846dad4b35b68dc2b"
 ROOT_FILES = (".env.example", ".gitignore", "README.md", "AGENTS.md", "RISK_POLICY.md", "requirements.txt",
               "start.command", "update.command", "setup.command", "diagnose.command")
 FOLDERS = {"bot": ".py", "tests": ".py", "docs": ".md", ".github/workflows": ".yml"}

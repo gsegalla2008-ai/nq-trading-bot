@@ -91,6 +91,14 @@ class Access(unittest.TestCase):
     def test_no_arbitrary_paths(self):
         self.assertIn("no arguments",self.send("lab","../.env"))
 
+    def test_prop_api_exclusion(self):
+        message = self.send("lucid")
+        self.assertIn("Direct Tradovate API excludes prop and evaluation", message)
+        self.assertIn("BLOCKED", message)
+
+    def test_no_implied_data_entitlement(self):
+        self.assertIn("excludes real-time data", self.send("lucid"))
+
     def test_synthetic_label(self):
         answer = self.send("defense")
         self.assertIn("SYNTHETIC",answer)
