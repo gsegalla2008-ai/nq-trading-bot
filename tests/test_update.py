@@ -26,7 +26,8 @@ class UpdateTests(unittest.TestCase):
             git("add", ".")
             git("commit", "-qm", "base")
             base = git("rev-parse", "HEAD")
-            (repo / "README.md").write_text("new")
+            for name in ("README.md", "AGENTS.md", "RISK_POLICY.md"):
+                (repo / name).write_text("new")
             git("add", ".")
             git("commit", "-qm", "update")
             good = git("rev-parse", "HEAD")
@@ -36,7 +37,7 @@ class UpdateTests(unittest.TestCase):
             bad = git("rev-parse", "HEAD")
             git("checkout", "-q", "-B", "main", base)
             private = {name: os.urandom(64) for name in
-                       (".env", "simulation.sqlite3", "market.sqlite3")}
+                       (".env", ".env.finz", "simulation.sqlite3", "market.sqlite3")}
             for name, content in private.items():
                 (repo / name).write_bytes(content)
             # Stub only the fetch transport. All checks and merges use real Git.

@@ -1,5 +1,7 @@
 # nq-trading-bot
 
+Read the [mandatory risk policy](RISK_POLICY.md) and [contributor instructions](AGENTS.md). Targets for future development are distinct from current capabilities.
+
 Simulation-only NQ/MNQ infrastructure. Starts paused on first use. There is no live
 order API, broker, Lucid Trading connection, bundled price feed or strategy. Resuming
 allows the Python simulator to accept inputs. It does not generate trades.
