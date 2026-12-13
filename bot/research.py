@@ -11,6 +11,7 @@ from .providers import MAX_BYTES, Snapshot, parse
 from .quality import Blocked, Window, validate, synthetic_fixture
 from .sessions import stamp
 from .strategy import analyze
+from . import adjusted
 
 
 @dataclass(frozen=True)
@@ -64,11 +65,16 @@ def summary(name, result):
 def report(command, args, settings, market):
     cfg = settings.research
     if command == "strategy":
-        return (f"Simulation research only. 1m breakout beyond prior {cfg.levels} bars, "
+        return (f"Simulation research only. CSV/synthetic settings. 1m breakout beyond prior {cfg.levels} bars, "
                 f"EMA {cfg.fast}/{cfg.slow}, RSI {cfg.rsi} at {cfg.rsi_threshold}/{100-cfg.rsi_threshold}, "
                 f"session VWAP ({cfg.vwap_basis}). ATR {cfg.atr} stop ×{cfg.stop_atr_pct/100:g}, "
                 f"minimum {cfg.min_stop_ticks} ticks. Risk budget ${cfg.risk_cents/100:.2f}, "
                 f"drawdown halt ${cfg.ceiling/100:.2f}. No live signals or orders.")
+    if args and args[0].lower() == "parquet":
+        try:
+            return adjusted.report(command, args, settings)
+        except Blocked as exc:
+            return f"{adjusted.LABEL} | blocked: {exc}"
     if args not in ((), ("synthetic",)):
         return f"Use /{command} or /{command} synthetic."
     now = int(time.time())

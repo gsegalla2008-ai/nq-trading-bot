@@ -1,6 +1,7 @@
 from dataclasses import dataclass, field
 
 from .risk import Limits
+from .adjusted import Assumptions
 from .research_config import ResearchConfig
 from .research import Review
 
@@ -12,6 +13,7 @@ class Settings:
     limits: Limits
     research: ResearchConfig = ResearchConfig()
     review: Review = Review()
+    adjusted: Assumptions = Assumptions()
 
     @classmethod
     def read(cls, env):
@@ -25,4 +27,5 @@ class Settings:
                         int(env.get("MAX_DAILY_ENTRIES", "3")))
         review = Review(env.get("RESEARCH_SHA256", ""), env.get("RESEARCH_END_UTC", ""),
                         env.get("RESEARCH_APPROVED") == "yes")
-        return cls(token, frozenset(map(int, ids)), limits, ResearchConfig.read(env, limits), review)
+        return cls(token, frozenset(map(int, ids)), limits, ResearchConfig.read(env, limits), review,
+                   Assumptions.read(env))

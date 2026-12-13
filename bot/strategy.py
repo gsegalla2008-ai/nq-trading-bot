@@ -69,7 +69,10 @@ def analyze(prefix, cfg):
     def basis(b):
         return b.close if cfg.vwap_basis == "close" else (b.high+b.low+b.close)/3
     vwap = sum(basis(b)*b.volume for b in prefix) / sum(b.volume for b in prefix)
-    close = prefix[-1].close
+    return classify(cfg, prefix[-1].close, fast, slow, rsi, atr, vwap, support, resistance)
+
+
+def classify(cfg, close, fast, slow, rsi, atr, vwap, support, resistance):
     direction = 0
     if rsi is not None and atr > 0:
         if fast > slow and rsi >= cfg.rsi_threshold and close > max(vwap, resistance):
@@ -77,3 +80,50 @@ def analyze(prefix, cfg):
         elif fast < slow and rsi <= 100-cfg.rsi_threshold and close < min(vwap, support):
             direction = -1
     return Analysis(fast, slow, rsi, atr, vwap, support, resistance, direction)
+
+
+def walk(bars, cfg):
+    """Streaming equivalent of analyze on each closed prefix, reset per session."""
+    from collections import deque
+
+    def smoother(period, alpha):
+        seed = []
+        value = None
+
+        def update(x):
+            nonlocal value
+            if value is None:
+                seed.append(x)
+                if len(seed) == period:
+                    value = sum(seed) / period
+                    seed.clear()
+            else:
+                value += alpha * (x - value)
+            return value
+        return update
+
+    fast = smoother(cfg.fast, 2/(cfg.fast+1))
+    slow = smoother(cfg.slow, 2/(cfg.slow+1))
+    gains = smoother(cfg.rsi, 1/cfg.rsi)
+    losses = smoother(cfg.rsi, 1/cfg.rsi)
+    ranges = smoother(cfg.atr, 1/cfg.atr)
+    prior = deque(maxlen=cfg.levels)
+    volume = weighted = 0
+    prev = None
+    for i, b in enumerate(bars):
+        f, s = fast(b.close), slow(b.close)
+        if prev is not None:
+            gain = gains(max(0, b.close-prev))
+            loss = losses(max(0, prev-b.close))
+            atr = ranges(max(b.high, prev)-min(b.low, prev))
+        basis = b.close if cfg.vwap_basis == "close" else (b.high+b.low+b.close)/3
+        weighted += basis*b.volume
+        volume += b.volume
+        if i+1 >= cfg.warmup:
+            rsi = 100*gain/(gain+loss) if gain+loss else None
+            yield classify(cfg, b.close, f, s, rsi, atr, weighted/volume,
+                           min(x.low for x in prior), max(x.high for x in prior))
+        else:
+            yield None
+        prior.append(b)
+        prev = b.close

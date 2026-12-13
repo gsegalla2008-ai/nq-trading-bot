@@ -154,3 +154,93 @@ Run offline tests after installation:
 Install requirements for the complete suite. No real token is needed.
 Before considering Lucid Trading, independently verify API access, automation
 permission, market data rights, account-specific risk rules and session boundaries.
+
+## MarketParquet adjusted historical research only
+
+For one authorized private user. Review [the licensing notes](docs/data.md)
+and [source terms](https://marketparquet.com/terms) before evaluation.
+Leave the original April 6–10, 2026 ZIP at
+`~/Downloads/futures_intraday_sample.zip`. Stop the existing bot and close
+SQLite clients. From a separate trusted copy of this release run
+`python3.12 -I migrate.command && bash "$HOME/Downloads/nq-trading-bot-main/start.command"`.
+Startup installs PyArrow. No new keys or settings required. Confirm paused
+with /status. Send /quality parquet then /backtest parquet MNQ or
+/backtest parquet NQ. Omit the symbol to inspect both. The existing
+/quality synthetic and /backtest synthetic remain separate.
+
+These commands read five fingerprinted Snappy Parquet files directly from
+the ZIP on demand. No downloads, extraction, persistent cache, raw Telegram
+rows or integration with quotes, signals, execution or account performance.
+A revised sample needs separate review. Expected fields in order are
+timestamp (naive microseconds), symbol and asset_type (UTF-8), then open,
+high, low, close and volume (float64, volume must represent positive whole units).
+Only Futures NQ and MNQ are evaluated. Interpret Eastern minute opens in UTC
+and reconstruct 18:00–16:59 Eastern sessions across civil dates. This calendar
+is specific to these five trade dates. Each requires 1,380 ordered unique
+minutes. Session checks include ranges, prices, volume and movement limits.
+April 6 lacks the Sunday open. April 8 exceeds the default movement limit.
+An exclusion does not establish a vendor error.
+
+Ratio-adjusted continuous history has no verified contract identity or
+point-in-time adjustment vintage. Preserve float prices without tick rounding.
+Reset indicators, risk and exposure each session. No roll stitching.
+A decision uses closed prefixes only. Entry references the open after the
+configured waiting bars. Prior volume limits size. Current volume can only
+invalidate the experiment. Insufficient exit capacity invalidates the run.
+A stop uses ATR with a minimum distance. Adverse opening gaps use the open.
+Stress adds one waiting bar, halves capacity, doubles spread and slippage
+and uses the adverse extreme on intrabar stops. Last-minute open is the
+scheduled exit. Drawdown assumes favorable then adverse extremes within
+a held bar. Risk reserves twice the stop plus stressed costs. Gaps can exceed it.
+
+All MP_ settings use hundredths of a basis point of requested reference
+notional. Defaults charge 0.25 bp commission per side, 1 bp round-trip
+spread and 0.75 bp slippage per side. Stop floor 2 bp, risk 20 bp,
+drawdown 50 bp less 15 bp buffer. These illustrative costs cannot recover
+executable fills, real commissions or dollar returns. Normal and stress runs report independently.
+A pair requires both scenarios to complete. With default participation limits the inspected
+sample yields no accepted pairs. Whole-session exclusions can create
+selection bias. Never infer profitability or funded-account eligibility.
+
+### Execution diagnostics
+
+* `/backtest parquet MNQ events 1` lists the first 18 baseline events. Replace
+  the page number or symbol as needed. Trade day precedes the ET execution
+  timestamp. An event identifies prior versus current minute, required
+  volume and whether the threshold was met. Raw market volume stays local.
+  Risk and drawdown checks apply even when sufficient capacity exists.
+* `/backtest parquet NQ sensitivity` compares the configured cap first, then
+  half (rounded down to at least 1 bp) and double (at most 100 bp). Stress
+  halves each again. These comparisons never change settings or select a
+  winner. A completed zero-trade run supplies no execution evidence.
+* From the installed directory, `.venv/bin/python -m tests.test_marketparquet`
+  explicitly tests the local ZIP with PyArrow. CI and normal discovery use
+  generated fixtures. `.venv/bin/python -m bot.adjusted` prints all events,
+  including observed volume for each capacity check. Both commands use
+  defaults and leave credentials, databases and pause state untouched.
+  Keep terminal output private. Telegram uses configured assumptions.
+
+For one contract, default participation of 50 bp (0.50%) requires 200
+contracts traded in the previous minute and 200 in the execution minute.
+Stress requires 400. A same-minute entry and exit consume twice the capacity.
+The previous minute limits sizing. Current volume can invalidate an attempted
+execution only after observation. This is a feasibility proxy with no order
+book or queue data. Rejected entries permit later independent decisions.
+An unsupported exit immediately halts and invalidates the run. The separate
+unfilled scenario measures the worst adverse move from entry over the
+rejection minute through the session end, scaled by position fraction plus
+stressed costs. It assumes continued exposure, includes potentially
+pre-trigger intrabar extremes and provides no bound beyond the close.
+Future bars in that calculation cannot influence any decision or rescue
+a failed trade. No retry, guaranteed fill or realized return is inferred.
+
+April 6 starts at midnight in the sample. The absent Sunday prefix is
+reported separately from internal gaps. The pinned April 7 18:32 ET
+announcement minute falls in the April 8 session. Its review annotation
+requires complete NQ and MNQ sessions, both exceeding the range threshold,
+same-direction close changes within the movement tolerance and elevated
+volume versus the preceding 30 minutes on both roots. See the
+[contemporaneous reporting](https://apnews.com/article/bcd3342cd0b4e60ebedc1e81db08f465).
+Both roots share one vendor. This corroborates volatility without certifying
+individual prints. Other unexplained moves remain unverified. All movement
+violations and all incomplete sessions remain excluded.
