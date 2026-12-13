@@ -23,3 +23,22 @@ Chart EMA seeding is continuous, HTF uses previous confirmed bars even
 at boundaries, and VWAP follows chart daily resets. These approximate
 Python rules. No Pine compilation or native comparison verified here.
 Do not transfer chart data. No independent validation or holdout yet.
+
+## Optional B strategy overlay
+The four indicator instructions above exclude VWAP_Strategy.pine.
+Paste that complete file alone in Pine v6 for native manual testing.
+It adds emulator orders only, no order alerts. Default Dec 6–11 2026 ET.
+Load full electronic sessions starting at 18:00 ET and enough earlier
+history to warm both trends. Use ordinary candles. Reject incomplete dates,
+gaps, ambiguous fills, margin liquidations or open trades at sample end.
+No claim of native compilation. Same confirmed-context approximation as B.
+One MNQ, USD 25k, 10% margin, USD 0.75 each way, two ticks each way.
+Keep Properties unchanged. Skip above USD 50 planned including both sides
+of friction. The stop is relative to the simulated fill, so the entry
+slippage reserve is conservative. Gaps can exceed plan. Max three
+submissions per session. Decision i, next bar close submits, i+2 open
+entry, protective 1.5 ATR stop rounded out to ticks (minimum four), no
+target, time exit at i+12 open. This differs from i+11 close. Flat-only,
+no same-close re-entry while exposed. Candidate markers precede risk checks.
+Not an account simulator. No depth, partial fills, separate spread, portfolio
+drawdown or daily loss engine. Never use as a readiness or validation gate.

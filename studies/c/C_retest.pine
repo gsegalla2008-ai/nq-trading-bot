@@ -9,7 +9,8 @@ q = request.security(syminfo.tickerid, "15", trend()[1], lookahead=barmerge.look
 v = ta.vwap(hlc3, timeframe.change("1D"))
 r = ta.rsi(close, 14)
 a = ta.atr(14)
-normal = a > 0 and a < 2 * ta.sma(a[1], 20)
+priorATR = ta.sma(a[1], 20)
+normal = a > 0 and a < 2 * priorATR
 up = ta.highest(high[1], 20)
 dn = ta.lowest(low[1], 20)
 t = trend()

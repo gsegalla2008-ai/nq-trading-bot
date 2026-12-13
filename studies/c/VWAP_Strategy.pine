@@ -1,0 +1,72 @@
+//@version=6
+strategy("MNQ B | VWAP pullback | manual research", overlay=true,
+     initial_capital=25000, currency=currency.USD, pyramiding=0,
+     default_qty_type=strategy.fixed, default_qty_value=1,
+     commission_type=strategy.commission.cash_per_contract, commission_value=0.75,
+     slippage=2, margin_long=10, margin_short=10,
+     calc_on_every_tick=false, calc_on_order_fills=false, process_orders_on_close=false)
+
+if not chart.is_standard or not timeframe.isminutes or timeframe.multiplier != 1 or syminfo.root != "MNQ" or syminfo.mintick != 0.25 or syminfo.pointvalue != 2
+    runtime.error("Use standard 1-minute MNQ candles with electronic hours.")
+
+startDate = input.time(timestamp("06 Dec 2026 00:00 -0500"), "Start inclusive")
+endDate = input.time(timestamp("12 Dec 2026 00:00 -0500"), "End exclusive")
+if startDate >= endDate
+    runtime.error("Invalid test dates")
+
+trend() =>
+    math.sign(ta.ema(close, 9) - ta.ema(close, 21))
+
+f = request.security(syminfo.tickerid, "5", trend()[1], lookahead=barmerge.lookahead_on)
+q = request.security(syminfo.tickerid, "15", trend()[1], lookahead=barmerge.lookahead_on)
+t = trend()
+newDay = timeframe.change("1D")
+v = ta.vwap(hlc3, newDay)
+r = ta.rsi(close, 14)
+a = ta.atr(14)
+priorATR = ta.sma(a[1], 20)
+normal = a > 0 and a < 2 * priorATR
+s = t == 1 and r >= 55 and close > v ? 1 : t == -1 and r <= 45 and close < v ? -1 : 0
+pull = low <= v and high >= v and (close - open) * s > 0
+clock = hour(time, "America/New_York") * 60 + minute(time, "America/New_York")
+window = time >= startDate and time + 12 * 60000 <= endDate and clock >= 570 and clock <= 948
+
+var int last = na
+var int submitted = 0
+var int blocked = 0
+var int sent = 0
+var bool complete = false
+if newDay
+    submitted := 0
+    complete := clock == 1080
+if not newDay and time - time[1] != 60000
+    complete := false
+if time >= startDate and time < endDate and clock >= 570 and clock <= 959 and not complete
+    runtime.error("Incomplete session. Load electronic hours and full prior session start.")
+if strategy.position_size != 0 and (newDay or time - time[1] != 60000)
+    runtime.error("Gap while exposed. Discard this run.")
+
+signal = barstate.isconfirmed and window and complete and normal and volume > 0 and s != 0 and f == s and q == s and pull and (na(last) or bar_index - last >= 10)
+ticks = math.max(4, math.ceil(1.5 * a / syminfo.mintick))
+planned = ticks * 0.50 + 2 * (0.75 + 2 * 0.50)
+if signal
+    last := bar_index
+    if planned > 50
+        blocked += 1
+
+// Decision i, submit after i+1, emulator fills at i+2 open.
+if signal[1] and planned[1] <= 50 and submitted < 3 and strategy.position_size == 0 and time - time[1] == 60000
+    strategy.entry("B", s[1] == 1 ? strategy.long : strategy.short, qty=1, disable_alert=true)
+    strategy.exit("Stop", "B", loss=ticks[1], disable_alert=true)
+    submitted += 1
+    sent += 1
+
+// Ten one-minute bars from entry, then next-open exit.
+if strategy.position_size != 0 and bar_index - strategy.opentrades.entry_bar_index(0) >= 9
+    strategy.close("B", disable_alert=true)
+
+plot(v, "Session VWAP", color=color.orange)
+plotshape(signal, title="Candidate before risk checks", style=shape.circle, location=location.abovebar, size=size.tiny)
+var table stats = table.new(position.top_right, 1, 1)
+if barstate.islast
+    table.cell(stats, 0, 0, "Research | over risk " + str.tostring(blocked) + " | submitted " + str.tostring(sent) + " | closed " + str.tostring(strategy.closedtrades), bgcolor=color.white, text_color=color.black)
