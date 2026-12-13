@@ -64,6 +64,16 @@ def summary(name, result):
 
 def report(command, args, settings, market):
     cfg = settings.research
+    if command == "lab":
+        if args or len(settings.users) != 1:
+            return "Private adjusted research requires one user and no arguments."
+        from .lab import report as lab_report
+        return lab_report()
+    if command == "defense":
+        if args:
+            return "Synthetic only. No account activation."
+        from .series import summary as defense_summary
+        return defense_summary()
     if command == "lucid":
         return ("OFFLINE REFERENCE ONLY | Flex 25K evaluation: USD 1250 target, "
                 "1000 EOD trail, 40% standard consistency. Funded rules differ. "

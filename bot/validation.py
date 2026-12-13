@@ -16,6 +16,8 @@ class Plan:
     embargo: int = 1
 
     def splits(self, count):
+        if type(count) is not int or not 2 <= count <= 1500:
+            raise Blocked('Invalid session count')
         if any(type(x) is not int or x < 2 for x in (self.train, self.forward, self.holdout)):
             raise Blocked("Each replay needs at least two sessions.")
         if type(self.embargo) is not int or self.embargo < 1:

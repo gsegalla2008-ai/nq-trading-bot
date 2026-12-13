@@ -411,3 +411,11 @@ See [private diagnostics](docs/phase6b.md). Use /quality mnq10 for
 single-user adjusted timing diagnostics and /lucid for blocked readiness.
 The optional synthetic SQLite journal is CLI-only. No operational migration
 of accounting, broker, signal delivery or forward feed is enabled.
+
+## Phase 6C
+See [frozen hypotheses, negative results and limitations](docs/experiments.md).
+Use /lab for the private adjusted MNQ comparison and /defense for a default
+synthetic two-loss rehearsal. Neither can enter a trade. For a separate new
+local synthetic journal use python -m bot.series rehearsal.sqlite3 then
+python -m bot.series rehearsal.sqlite3 --verify. Add --stress to both
+commands with a new filename to exercise stress. A halt is expected.

@@ -88,8 +88,10 @@ class Checkpoint:
 
 
 def _steps(window, cfg, now, *, stress=False, observations=None, verifier=None,
-           allowed=frozenset(), carry=None):
+           allowed=frozenset(), carry=None, guard=None):
     """Suspend before each bar. No prices from the upcoming minute in checkpoints."""
+    if guard is not None and (window.kind != "synthetic" or carry is None):
+        raise Blocked("Guard exercise is synthetic only")
     validate(window, cfg, now)
     bars = window.bars
     tick = 50 if window.contract.startswith("MNQ") else 500
@@ -133,6 +135,17 @@ def _steps(window, cfg, now, *, stress=False, observations=None, verifier=None,
                 budget = min(cfg.risk_cents, cfg.ceiling-(peak-cash)-1,
                              carry.daily_ceiling+cash-1, carry.balance+cash-1)
                 qty = min(qty, max(0, budget//unit))
+            if guard is not None:
+                from .guard import capacity, Snapshot
+                streak = 0
+                for trade in reversed(trades):
+                    if trade.net_cents >= 0:
+                        break
+                    streak += 1
+                state = Snapshot(carry.balance+cash, carry.balance+peak, carry.balance,
+                                 entries=len(trades), losses=guard[1]+streak if streak == len(trades) else streak)
+                qty = min(qty, capacity(state, cfg, guard[0], distance=pending.distance, tick=tick,
+                                        stressed_cost=round_trip(2), volume=bars[i-1].volume, stress=stress))
             worst = unit * qty
             if (not qty or worst > cfg.risk_cents or peak-cash+worst >= cfg.ceiling
                     or opening <= pending.distance):

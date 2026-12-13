@@ -12,6 +12,8 @@ class Limits:
                 raise ValueError("Limits must be positive 32-bit integers")
 
     def check(self, opened, today, quantity):
+        if any(type(n) is not int or n < 0 for n in (opened, today)):
+            raise ValueError("Invalid exposure counters")
         if type(quantity) is not int or quantity <= 0:
             raise ValueError("Invalid contract count")
         if opened + quantity > self.contracts or today >= self.entries:
