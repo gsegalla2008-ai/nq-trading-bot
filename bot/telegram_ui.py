@@ -19,6 +19,7 @@ HELP = ("Simulation only. Live orders disabled.\n"
         "/market /price /indicators /session — read-only CME data\n"
         "/strategy /quality /backtest — offline research. Try /backtest synthetic\n"
         "/quality parquet or /backtest parquet [NQ|MNQ] — adjusted historical research only\n"
+        "/backtest parquet MNQ events 1 or /backtest parquet NQ sensitivity\n"
         "/shutdown — emergency stop, requires local reset")
 
 
@@ -70,6 +71,14 @@ class Controller:
                     context.application.stop_running()
             else:
                 reply = self.store.report(command, self.settings.limits)
+            if len(reply) > 3900 and reply.startswith("ADJUSTED HISTORICAL RESEARCH ONLY"):
+                chunk = ""
+                for line in reply.splitlines():
+                    if len(chunk)+len(line) > 3850:
+                        await update.message.reply_text(chunk)
+                        chunk = "ADJUSTED HISTORICAL RESEARCH ONLY (continued)\n"
+                    chunk += line + "\n"
+                reply = chunk
             await update.message.reply_text(reply)
         return handle
 

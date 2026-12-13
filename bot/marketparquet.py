@@ -1,5 +1,5 @@
 """Private, read-only MarketParquet April 2026 sample. No cache or extraction."""
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, datetime, time, timedelta, timezone
 from hashlib import sha256
 from io import BytesIO
@@ -155,7 +155,11 @@ def inspect_day(root, day, bucket, cfg):
     expected = range(start, start+60*MINUTES, 60)
     missing = sum(t not in entries for t in expected)
     if missing:
-        issues.add("missing minutes")
+        boundary = day == DAYS[0] and all(t not in entries for t in expected[:360])
+        if boundary:
+            issues.add("incomplete sample boundary (Sunday outside ZIP)")
+        if not boundary or missing > 360:
+            issues.add("missing minutes within coverage")
     if len(entries) + missing != MINUTES:
         issues.add("session boundary")
     if len(bars) < cfg.warmup + cfg.latency_bars + 3:
@@ -168,8 +172,7 @@ def inspect_day(root, day, bucket, cfg):
             issues.add("volume outlier")
         ref = previous.close if previous and b.ts-previous.ts == 60 else b.open
         if (max(b.high, ref)-min(b.low, ref))*10000 > ref*cfg.max_move_bps:
-            issues.add("move limit " + datetime.fromtimestamp(b.ts, ET).strftime("%m-%d %H:%M ET"))
-            break
+            issues.add("unverified move limit " + datetime.fromtimestamp(b.ts, ET).strftime("%m-%d %H:%M ET"))
         previous = b
     return SampleDay(root, day, bars, missing, len(duplicates), tuple(sorted(issues)))
 
@@ -191,4 +194,30 @@ def load(path, cfg):
         raise Blocked("Unreadable ZIP or invalid Parquet. No cache fallback.") from None
     days = [inspect_day(root, day, buckets.get((root, start_of(day)), ({}, set(), [])), cfg)
             for root in ROOTS for day in DAYS]
-    return days, digest.hexdigest()[:12]
+    return corroborate(days, cfg), digest.hexdigest()[:12]
+
+
+def corroborate(days, cfg):
+    """Review-only annotation for the documented announcement in the pinned sample."""
+    event = int(datetime(2026, 4, 7, 18, 32, tzinfo=ET).timestamp())
+    issue = "unverified move limit 04-07 18:32 ET"
+    pair = [d for d in days if d.day == date(2026, 4, 8)]
+    if len(pair) != 2 or {d.root for d in pair} != set(ROOTS):
+        return days
+    moves = []
+    for day in pair:
+        if (issue not in day.issues or day.missing or day.duplicates
+                or any(not i.startswith("unverified move limit ") for i in day.issues)):
+            return days
+        if len(day.bars) != MINUTES:
+            return days
+        prior, bar = day.bars[31:33]
+        if (prior.ts != event-60 or bar.ts != event or
+                bar.volume <= sum(b.volume for b in day.bars[2:32])/30):
+            return days
+        moves.append(bar.close/prior.close-1)
+    if moves[0]*moves[1] <= 0 or abs(moves[0]-moves[1]) > cfg.max_move_bps/10000:
+        return days
+    label = "corroborated extreme volatility 04-07 18:32 ET (still excluded)"
+    return [replace(d, issues=tuple(label if i == issue else i for i in d.issues))
+            if d.day == pair[0].day else d for d in days]

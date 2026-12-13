@@ -188,3 +188,116 @@ class Replay(unittest.TestCase):
         self.assertEqual(partial.partial, 1)
         with self.assertRaises(ValueError):
             Assumptions.read({'MP_FEE': '0'})
+
+
+class Diagnostics(unittest.TestCase):
+    def test_partial_coverage_and_internal_gap(self):
+        day = mp.DAYS[0]
+        buckets = {}
+        mp.collect(day, table(day), buckets)
+        bucket = buckets['MNQ', mp.start_of(day)]
+        partial = mp.inspect_day('MNQ', day, bucket, CFG)
+        self.assertIn('incomplete sample boundary', str(partial.issues))
+        self.assertNotIn('within coverage', str(partial.issues))
+        del bucket[0][partial.bars[44].ts]
+        damaged = mp.inspect_day('MNQ', day, bucket, CFG)
+        self.assertIn('within coverage', str(damaged.issues))
+
+    def test_event_corroboration_never_approves(self):
+        day = mp.DAYS[2]
+        bars = tuple(replace(b, ts=mp.start_of(day)+60*i)
+                     for i, b in enumerate(fixture().bars))
+        flagged = change(replace(fixture(), bars=bars, day=day), 32,
+                         high=10200., close=10040., volume=5000)
+        sample = mp.inspect_day('MNQ', day, ({b.ts: b for b in flagged.bars}, set(), []), CFG)
+        peer = replace(sample, root='NQ')
+        self.assertIn('unverified', str(mp.corroborate([sample], CFG)[0].issues))
+        for bad in (replace(peer, duplicates=1), change(peer, 32, volume=1),
+                    change(peer, 32, low=9900., close=9920.)):
+            self.assertIn('unverified', str(mp.corroborate([sample, bad], CFG)[0].issues))
+        for item in mp.corroborate([sample, peer], CFG):
+            self.assertIn('corroborated extreme', str(item.issues))
+            with self.assertRaises(Blocked):
+                simulate(item, CFG, COST)
+
+    def test_independent_scenarios(self):
+        from bot.adjusted import pair
+        day = change(fixture(), 22, volume=300)
+        # Normal can enter. Stress sees insufficient previous volume and waits.
+        normal, stress = pair(day, CFG, COST)
+        self.assertEqual(normal[1].trades, 1)
+        self.assertEqual(stress[3][0].required, 400)
+        self.assertEqual(stress[3][0].ts, day.bars[23].ts)
+        self.assertEqual(stress[3][0].window, 'prior')
+        normal, stress = pair(change(fixture(), 23, volume=201), CFG, COST)
+        self.assertIsNotNone(normal[1])
+        self.assertIsNone(stress[1])
+        self.assertNotIn('net', stress[2])
+        self.assertEqual(stress[3][-1].window, 'current')
+        normal, stress = pair(change(fixture(), 22, volume=1), CFG, COST)
+        self.assertIsNone(normal[1])
+        self.assertIsNotNone(stress[1])
+
+    def test_unresolved_exit_does_not_use_future_to_retry(self):
+        day = change(fixture(), 22, low=10000., volume=300)
+        logs = []
+        messages = []
+        for sample in (day, change(day, 25, low=9970.)):
+            audit = []
+            with self.assertRaisesRegex(Blocked, 'exit unresolved') as error:
+                simulate(sample, CFG, COST, audit=audit)
+            logs.append(audit)
+            messages.append(str(error.exception))
+        self.assertEqual(logs[0], logs[1])
+        self.assertEqual(logs[0][-1].required, 400)
+        self.assertNotEqual(messages[0], messages[1])
+        self.assertNotIn('net', messages[0])
+
+    def test_grid_and_paging(self):
+        from bot.adjusted import caps, render
+        self.assertEqual(caps(CFG), (50, 25, 100))
+        day = replace(fixture(), bars=tuple(replace(b, volume=1) for b in fixture().bars))
+        args = ([day], 'test', CFG, COST, 'backtest', ('MNQ',))
+        before = render(*args)
+        grid = render(*args, mode='sensitivity')
+        self.assertIn('12.5 bp cap', grid)
+        self.assertNotIn('net ', grid)
+        self.assertEqual(before, render(*args))
+        events = render(*args, mode='events')
+        self.assertIn('prior min need 200', events)
+        self.assertNotIn('observed 1', events)
+        with self.assertRaises(Blocked):
+            render(*args, mode='events', page=9999)
+
+    def test_risk_rejections(self):
+        audit = []
+        simulate(fixture(), CFG, replace(COST, risk=100), audit=audit)
+        self.assertIn('risk reserve', audit[0].reason)
+        self.assertEqual(audit[0].required, 200)
+
+
+def verify_private_archive():
+    """Explicit local test only. Discovery and CI never access Downloads."""
+    from bot.adjusted import pair
+    import pyarrow
+    case = unittest.TestCase()
+    days, digest = mp.load(Path.home()/'Downloads/futures_intraday_sample.zip', ResearchConfig())
+    case.assertEqual(digest, 'f5d9c45a0679')
+    for root in mp.ROOTS:
+        sessions = [d for d in days if d.root == root]
+        case.assertEqual(sum(len(d.bars) for d in sessions), 6540)
+        case.assertEqual([d.missing for d in sessions], [360, 0, 0, 0, 0])
+        case.assertFalse(any(d.duplicates for d in sessions))
+        case.assertIn('corroborated extreme', str(sessions[2].issues))
+        case.assertEqual([d.day.day for d in sessions if not d.issues], [7, 9, 10])
+        for day in sessions:
+            if not day.issues:
+                runs = list(pair(day, ResearchConfig(), COST))
+                case.assertEqual(len(runs), 2)
+                for _, result, _, events in runs:
+                    case.assertTrue(result or events)
+    print(f"Private PyArrow {pyarrow.__version__} archive test passed | {digest}")
+
+
+if __name__ == '__main__':
+    verify_private_archive()
