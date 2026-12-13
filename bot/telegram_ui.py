@@ -5,7 +5,7 @@ from contextlib import suppress
 from .market import describe_market
 from .strategy import signals
 
-MARKET_COMMANDS = ("market", "price", "indicators", "session")
+MARKET_COMMANDS = ("data", "market", "price", "indicators", "session")
 COMMANDS = MARKET_COMMANDS + ("start", "help", "status", "signals", "positions", "performance",
             "risk", "pause", "resume", "shutdown")
 HELP = ("Simulation only. Live orders disabled.\n"
@@ -13,15 +13,17 @@ HELP = ("Simulation only. Live orders disabled.\n"
         "/signals — strategy availability\n/positions — open simulations\n"
         "/performance — closed simulations\n/risk — limits and usage\n"
         "/pause — block entries\n/resume — allow simulated entries\n"
+        "/data — provider, coverage and freshness\n"
         "/market /price /indicators /session — read-only CME data\n"
         "/shutdown — emergency stop, requires local reset")
 
 
 class Controller:
-    def __init__(self, settings, store, market=None):
+    def __init__(self, settings, store, market=None, daily=None):
         self.settings = settings
         self.store = store
         self.market = market
+        self.daily = daily if len(settings.users) == 1 else None
 
     def callback(self, command):
         async def handle(update, context):
@@ -31,6 +33,20 @@ class Controller:
                 return
             if command in ("start", "help"):
                 reply = HELP
+            elif command == "data":
+                if self.daily:
+                    reply = await asyncio.to_thread(self.daily.report)
+                else:
+                    reply = "FinzData daily unavailable. Requires one authorized user and a personal key."
+                if self.market:
+                    reply += "\nSnapshot provider | " + await asyncio.to_thread(
+                        describe_market, self.market, "market")
+            elif command == "indicators" and self.daily:
+                reply = await asyncio.to_thread(self.daily.report, True)
+                if self.market:
+                    reply += "\n" + await asyncio.to_thread(describe_market, self.market, command)
+            elif self.daily and not self.market and command in ("market", "price"):
+                reply = "Only FinzData historical daily research is configured. See /data. No intraday quote."
             elif command in MARKET_COMMANDS:
                 reply = await asyncio.to_thread(describe_market, self.market, command)
             elif command == "signals":
@@ -55,25 +71,26 @@ async def on_error(update, context):
     logging.error("Telegram operation failed (%s)", type(context.error).__name__)
 
 
-def build(settings, store, market=None):
+def build(settings, store, market=None, daily=None):
     from telegram.ext import Application, CommandHandler
 
-    task = None
+    tasks = []
 
     async def start_polling(app):
-        nonlocal task
-        if market:
-            task = asyncio.create_task(market.poll())
+        for feed in (market, daily):
+            if feed:
+                tasks.append(asyncio.create_task(feed.poll()))
 
     async def stop_polling(app):
-        if task:
+        for task in tasks:
             task.cancel()
+        for task in tasks:
             with suppress(asyncio.CancelledError):
                 await task
 
     app = (Application.builder().token(settings.token)
            .post_init(start_polling).post_shutdown(stop_polling).build())
-    controller = Controller(settings, store, market)
+    controller = Controller(settings, store, market, daily)
     for name in COMMANDS:
         app.add_handler(CommandHandler(name, controller.callback(name)))
     app.add_error_handler(on_error)

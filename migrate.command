@@ -11,9 +11,9 @@ import sys
 import tempfile
 
 # SHA-256 of sorted release paths and file digests, excluding this trusted launcher.
-RELEASE = "3f424959e0518d911e860233c626b046fa947510326d1f17c0f41024e6dd04f8"
-ROOT_FILES = (".env.example", ".gitignore", "README.md", "requirements.txt",
-              "start.command", "update.command")
+RELEASE = "8c6fda2deb085df0c27799d54f4564401e8c21b44067b940dbf3087f4feb47c8"
+ROOT_FILES = (".env.example", ".gitignore", "README.md", "AGENTS.md", "RISK_POLICY.md", "requirements.txt",
+              "start.command", "update.command", "setup.command")
 FOLDERS = {"bot": ".py", "tests": ".py", "docs": ".md", ".github/workflows": ".yml"}
 
 
@@ -66,7 +66,7 @@ def stopped(target):
 def private_snapshot(target):
     result = {}
     for path in target.iterdir():
-        if path.name == ".env" or re.search(r"\.(sqlite3?|db)(-(wal|shm|journal))?$", path.name):
+        if path.name in (".env", ".env.finz") or re.search(r"\.(sqlite3?|db)(-(wal|shm|journal))?$", path.name):
             regular(path)
             result[path.name] = checksum(path)
     require(".env" in result and "simulation.sqlite3" in result,

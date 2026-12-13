@@ -1,10 +1,30 @@
 # nq-trading-bot
 
+Read the [mandatory risk policy](RISK_POLICY.md) and [contributor instructions](AGENTS.md). Targets for future development are distinct from current capabilities.
+
 Simulation-only NQ/MNQ infrastructure. Starts paused on first use. There is no live
 order API, broker, Lucid Trading connection, bundled price feed or strategy. Resuming
 allows the Python simulator to accept inputs. It does not generate trades.
 No paid data or cloud service is required. Telegram polling needs internet
 and runs only while this process and Mac are awake.
+
+## Phase 2B — optional personal daily history
+
+For the existing ZIP installation, stop the bot with Ctrl-C and close database
+tools. Get your own free key at [FinzData](https://api.finzdata.com/). Review
+[license limits and availability](docs/data.md#phase-2b--finzdata-daily-history).
+Run **setup.command** from a separate trusted new release. It runs the verified
+migration below, prompts privately for the key and starts the installed bot.
+On subsequent key changes run setup.command from the installed folder.
+The key is saved separately in .env.finz with owner-only permissions. Do not
+paste keys in chat, in shell commands or into Git. Return skips key changes.
+Existing FINZDATA_API_KEY in the environment or .env takes priority.
+Exactly one Telegram ID is required for daily research. Normal restarts use
+start.command. Check /data for the first successful import.
+
+For a new installation or a Git checkout use start.command as documented below,
+set FINZDATA_API_KEY privately in .env and restart. Without a key, daily retrieval
+stays disabled. setup.command targets only the existing ZIP installation.
 
 ## macOS quick start
 
@@ -35,6 +55,7 @@ control. Other messages are ignored.
 | /start, /help | List controls without changing state |
 | /status | Show stored state and simulation mode |
 | /signals | Report disabled strategy |
+| /data | Provider, historical coverage, contract changes, fetch time and staleness |
 | /market | Configured contract, source type, cache and freshness |
 | /price | Last completed one-minute close and time |
 | /indicators | EMA 9/21, RSI 14, ATR 14 and approximate session VWAP |
@@ -80,7 +101,7 @@ Repeat with each reviewed ZIP release. This is a ZIP-to-ZIP migration.
 The installer verifies the release file digest pinned in the trusted launcher,
 checks for a running Python process in the installation directory, stages a
 new private folder and verifies the private files before switching. It requires
-the existing .env and simulation.sqlite3. It carries forward root SQLite files
+the existing .env and simulation.sqlite3. It carries forward .env.finz if present and root SQLite files
 (.db, .sqlite, .sqlite3 and sidecars), .venv and market-data/. Other custom
 files and code changes stay in the original backup. Keep data exports in
 market-data/ or outside the installation. The existing .env remains unchanged.

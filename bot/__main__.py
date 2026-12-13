@@ -5,6 +5,7 @@ from pathlib import Path
 
 from .config import Settings
 from .database import Store
+from .daily import DailyHistory
 from .market import Market
 from .telegram_ui import build
 
@@ -27,7 +28,13 @@ def main():
     load_dotenv(root / ".env", interpolate=False)
     settings = Settings.read(os.environ)
     logging.info("Starting simulation-only Telegram polling")
-    build(settings, store, Market.configure(root, os.environ)).run_polling(allowed_updates=["message"], drop_pending_updates=True)
+    env = dict(os.environ)
+    keyfile = root / ".env.finz"
+    if not env.get("FINZDATA_API_KEY") and keyfile.is_file() and not keyfile.is_symlink():
+        env["FINZDATA_API_KEY"] = keyfile.read_text().strip()
+    daily = DailyHistory.configure(root, env, settings.users)
+    build(settings, store, Market.configure(root, env), daily).run_polling(
+        allowed_updates=["message"], drop_pending_updates=True)
 
 
 if __name__ == "__main__":

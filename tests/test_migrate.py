@@ -17,6 +17,7 @@ class MigrationTests(unittest.TestCase):
         self.api = runpy.run_path("migrate.command")
         self.install = self.api["install"]
         (self.old / ".env").write_bytes(os.urandom(80))
+        (self.old / ".env.finz").write_bytes(os.urandom(40))
         (self.old / ".venv").mkdir()
         (self.old / "market-data").mkdir()
         (self.old / "market-data/bars.csv").touch()
@@ -39,6 +40,8 @@ class MigrationTests(unittest.TestCase):
             for path in (backup, self.old):
                 self.assertEqual(self.api["private_snapshot"](path), self.state)
                 self.assertTrue((path / "market-data/bars.csv").exists())
+            for name in ("AGENTS.md", "RISK_POLICY.md"):
+                self.assertEqual((self.old / name).read_bytes(), (self.source / name).read_bytes())
             self.assertEqual(backup.parent.stat().st_mode & 0o777, 0o700)
             self.assertEqual((self.old / ".env").stat().st_mode & 0o777, 0o600)
             self.assertTrue(os.access(self.old / "start.command", os.X_OK))

@@ -9,7 +9,7 @@ fail() { echo "$1" >&2; exit 1; }
 [[ -z "$(git status --porcelain --untracked-files=no)" ]] || fail 'Tracked changes present.'
 url=https://github.com/gsegalla2008-ai/nq-trading-bot.git
 [[ "$(git remote get-url origin)" == "$url" ]] || fail 'Unexpected origin.'
-for file in .env simulation.sqlite3 market.sqlite3; do
+for file in .env .env.finz simulation.sqlite3 market.sqlite3; do
   [[ ! -L "$file" ]] || fail 'Refusing linked private files.'
 done
 git -c http.followRedirects=false -c protocol.allow=never -c protocol.https.allow=always \
@@ -22,7 +22,7 @@ for tree in HEAD "$target"; do
   while IFS=$'\t' read -r meta path; do
     [[ "$meta" == "100644 blob "* || "$meta" == "100755 blob "* ]] || fail 'Unsafe file type.'
     case "$path" in
-      .env.example|.gitignore|README.md|requirements.txt|start.command|update.command|migrate.command) ;;
+      .env.example|.gitignore|README.md|AGENTS.md|RISK_POLICY.md|requirements.txt|start.command|update.command|migrate.command|setup.command) ;;
       bot/*.py|tests/*.py|docs/*.md|.github/workflows/*.yml) ;;
       *) fail 'Unexpected tracked path. Review update manually.' ;;
     esac

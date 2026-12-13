@@ -49,7 +49,7 @@ class Tests(unittest.TestCase):
         self.assertIn("paused", self.send("status", 43))
 
     def test_reports(self):
-        for cmd in ("market", "price", "indicators", "signals"):
+        for cmd in ("data", "market", "price", "indicators", "signals"):
             self.assertIn("unavailable", self.send(cmd))
         self.assertIn("schedule", self.send("session"))
         self.assertEqual(self.send("start"), self.send("help"))
