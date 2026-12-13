@@ -5,6 +5,7 @@ from pathlib import Path
 
 from .config import Settings
 from .database import Store
+from .market import Market
 from .telegram_ui import build
 
 
@@ -26,7 +27,7 @@ def main():
     load_dotenv(root / ".env", interpolate=False)
     settings = Settings.read(os.environ)
     logging.info("Starting simulation-only Telegram polling")
-    build(settings, store).run_polling(allowed_updates=["message"], drop_pending_updates=True)
+    build(settings, store, Market.configure(root, os.environ)).run_polling(allowed_updates=["message"], drop_pending_updates=True)
 
 
 if __name__ == "__main__":
